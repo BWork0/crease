@@ -9,7 +9,9 @@ has the Devvit Web rules; follow it too.
 
 - Registered Reddit app name: **`crease-a-day`** (`devvit.json`, `package.json`).
   Players never see it; titles say "Crease #N".
-- The app is installed and working on the developer's test subreddit (via `npm run dev`).
+- Test subreddit: **r/crease_a_day_dev** (`dev.subreddit` in `devvit.json`).
+  The app is installed and working there via `npm run dev`. It must stay
+  public with fewer than 200 members for the hackathon demo post.
 - Based on `reddit/devvit-template-react`: React 19, Tailwind 4, Vite 8,
   Hono server, `@devvit/web` 0.15.4. Node 24+ (dev machine has Node 26).
 
