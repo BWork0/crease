@@ -12,7 +12,7 @@ export const showToast = (toast: string | { text: string }) => {
 };
 
 export const requestExpandedMode = (_event: Event, entry: string) => {
-  window.location.href = `/${entry}.html`;
+  window.location.href = `/${entry}.html${window.location.search}`; // keeps ?day=
 };
 
 export const navigateTo = (url: string) => {

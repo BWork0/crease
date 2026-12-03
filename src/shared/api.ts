@@ -28,6 +28,8 @@ export type InitResponse = {
   result: PlayerResult | null;
   streak: Streak;
   stats: Stats | null;
+  /** Whether the player already posted their result comment for this day. */
+  shared: boolean;
 };
 
 export type SubmitRequest = {

@@ -2,7 +2,8 @@
  * Local preview without Reddit: `npm run preview:local`, then open
  * http://localhost:5173/splash.html or /game.html.
  * Mocks @devvit/web/client and the /api routes (in memory, fake crowd stats).
- * PREVIEW_DAY=2026-12-06 picks the puzzle day; PREVIEW_LOGGED_OUT=1 hides username.
+ * Add ?day=2026-12-06 to the page URL (or set PREVIEW_DAY) to pick the puzzle
+ * day; PREVIEW_LOGGED_OUT=1 hides the username.
  */
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -12,25 +13,54 @@ import tailwind from '@tailwindcss/vite';
 import {
   dayKeyOf,
   generatePuzzle,
+  isDayKey,
   matchesPattern,
   parseFold,
   replay,
+  type Puzzle,
 } from '../../src/shared/fold.ts';
 import type { InitResponse, PlayerResult, SubmitResponse } from '../../src/shared/api.ts';
 
-const day = process.env.PREVIEW_DAY ?? dayKeyOf(new Date());
+const defaultDay = process.env.PREVIEW_DAY ?? dayKeyOf(new Date());
 const username = process.env.PREVIEW_LOGGED_OUT ? null : 'preview_user';
-const { puzzle } = generatePuzzle(day);
-const histogram: Record<string, number> = {
-  [puzzle.par]: 14,
-  [puzzle.par + 1]: 23,
-  [puzzle.par + 2]: 11,
-  [puzzle.par + 4]: 4,
-};
-let result: PlayerResult | null = null;
-const streak = { current: 4, best: 9, lastDay: day };
+const streak = { current: 4, best: 9, lastDay: defaultDay };
 
-const stats = (folds: number) => {
+/** In-memory state for one puzzle day: fake crowd plus this player's result. */
+type DayState = {
+  puzzle: Puzzle;
+  histogram: Record<string, number>;
+  result: PlayerResult | null;
+  shared: boolean;
+};
+const days = new Map<string, DayState>();
+
+const dayState = (day: string): DayState => {
+  const existing = days.get(day);
+  if (existing) return existing;
+  const { puzzle } = generatePuzzle(day);
+  const state: DayState = {
+    puzzle,
+    histogram: {
+      [puzzle.par]: 14,
+      [puzzle.par + 1]: 23,
+      [puzzle.par + 2]: 11,
+      [puzzle.par + 4]: 4,
+    },
+    result: null,
+    shared: false,
+  };
+  days.set(day, state);
+  return state;
+};
+
+/** The page's `?day=YYYY-MM-DD` (sent as the Referer), else PREVIEW_DAY or today. */
+const requestDay = (req: IncomingMessage): string => {
+  const referer = req.headers.referer;
+  const day = referer ? new URL(referer).searchParams.get('day') : null;
+  return isDayKey(day) ? day : defaultDay;
+};
+
+const stats = ({ histogram }: DayState, folds: number) => {
   const entries = Object.entries(histogram);
   const players = entries.reduce((n, [, c]) => n + c, 0);
   const worse = entries.filter(([f]) => Number(f) > folds).reduce((n, [, c]) => n + c, 0);
@@ -54,15 +84,19 @@ const mockApi = (): Plugin => ({
   name: 'crease-mock-api',
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
+      if (!req.url?.startsWith('/api/')) return next();
+      const day = dayState(requestDay(req));
+      const { puzzle } = day;
       if (req.url === '/api/init') {
         const body: InitResponse = {
           type: 'init',
           puzzle,
           username,
           isToday: true,
-          result,
-          streak: result ? streak : { ...streak, current: 3 },
-          stats: result ? stats(result.folds) : null,
+          result: day.result,
+          streak: day.result ? streak : { ...streak, current: 3 },
+          stats: day.result ? stats(day, day.result.folds) : null,
+          shared: day.shared,
         };
         return send(res, 200, body);
       }
@@ -76,14 +110,16 @@ const mockApi = (): Plugin => ({
         if (!matchesPattern(replay(puzzle.start, valid), puzzle.target)) {
           return send(res, 400, { status: 'error', message: 'That does not match the target' });
         }
-        if (!result) {
-          result = { folds: valid.length, par: puzzle.par, solvedAt: Date.now() };
-          histogram[result.folds] = (histogram[result.folds] ?? 0) + 1;
+        if (!day.result) {
+          day.result = { folds: valid.length, par: puzzle.par, solvedAt: Date.now() };
+          day.histogram[day.result.folds] = (day.histogram[day.result.folds] ?? 0) + 1;
         }
-        const out: SubmitResponse = { type: 'submit', result, streak, stats: stats(result.folds) };
+        const out: SubmitResponse = { type: 'submit', result: day.result, streak, stats: stats(day, day.result.folds) };
         return send(res, 200, out);
       }
       if (req.url === '/api/share' && req.method === 'POST') {
+        if (day.shared) return send(res, 409, { status: 'error', message: 'Already shared today' });
+        day.shared = true;
         return send(res, 200, { type: 'share', commentId: 't1_preview' });
       }
       next();

@@ -44,6 +44,7 @@ export const useCrease = () => {
         if (!res.ok) throw new Error(await readError(res));
         const data: InitResponse = await res.json();
         setInit(data);
+        setShared(data.shared);
         if (data.result && data.stats) {
           setOutcome({ result: data.result, streak: data.streak, stats: data.stats });
           setPhase('solved');

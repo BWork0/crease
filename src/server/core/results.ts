@@ -128,6 +128,11 @@ export const recordSolve = async (opts: {
   return { result, streak, stats: await getStats(dayKey, result.folds) };
 };
 
+export const hasShared = async (
+  dayKey: string,
+  username: string
+): Promise<boolean> => Boolean(await redis.hGet(sharesKey(dayKey), username));
+
 /** Reserve the player's one share for the day. False if already shared. */
 export const claimShare = async (
   dayKey: string,
