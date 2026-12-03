@@ -1,0 +1,144 @@
+import { Hono, type Context } from 'hono';
+import { context, reddit } from '@devvit/web/server';
+import type {
+  ErrorResponse,
+  InitResponse,
+  ShareResponse,
+  SubmitResponse,
+} from '../../shared/api';
+import {
+  dayKeyOf,
+  isDayKey,
+  matchesPattern,
+  parseFold,
+  replay,
+  type Fold,
+} from '../../shared/fold';
+import { getPuzzle } from '../core/puzzle';
+import {
+  claimShare,
+  confirmShare,
+  getResult,
+  getStats,
+  getStreak,
+  recordSolve,
+} from '../core/results';
+
+export const api = new Hono();
+
+const MAX_FOLDS = 20;
+
+const fail = (c: Context, status: 400 | 401 | 404 | 409, message: string) =>
+  c.json<ErrorResponse>({ status: 'error', message }, status);
+
+/** The puzzle day belongs to the post; posts without one show today's. */
+const postDayKey = (): string => {
+  const dayKey: unknown = context.postData?.dayKey;
+  return isDayKey(dayKey) ? dayKey : dayKeyOf(new Date());
+};
+
+api.get('/init', async (c) => {
+  const today = dayKeyOf(new Date());
+  const dayKey = postDayKey();
+  if (dayKey > today) return fail(c, 404, 'This puzzle is not out yet');
+
+  const [puzzle, username] = await Promise.all([
+    getPuzzle(dayKey),
+    reddit.getCurrentUsername(),
+  ]);
+  const result = username ? await getResult(dayKey, username) : null;
+  const [streak, stats] = await Promise.all([
+    username
+      ? getStreak(username, today)
+      : { current: 0, best: 0, lastDay: null },
+    result ? getStats(dayKey, result.folds) : null,
+  ]);
+
+  return c.json<InitResponse>({
+    type: 'init',
+    puzzle,
+    username: username ?? null,
+    isToday: dayKey === today,
+    result,
+    streak,
+    stats,
+  });
+});
+
+api.post('/submit', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return fail(c, 401, 'Log in to save your result');
+
+  const body: unknown = await c.req.json().catch(() => null);
+  const dayKey: unknown =
+    typeof body === 'object' && body ? Reflect.get(body, 'dayKey') : null;
+  const rawFolds: unknown =
+    typeof body === 'object' && body ? Reflect.get(body, 'folds') : null;
+
+  const postDay = postDayKey();
+  if (dayKey !== postDay) return fail(c, 409, 'Puzzle changed, reload');
+  if (!Array.isArray(rawFolds) || rawFolds.length > MAX_FOLDS) {
+    return fail(c, 400, 'Invalid folds');
+  }
+  const folds: Fold[] = [];
+  for (const raw of rawFolds) {
+    const fold = parseFold(raw);
+    if (!fold) return fail(c, 400, 'Invalid fold');
+    folds.push(fold);
+  }
+
+  const puzzle = await getPuzzle(postDay);
+  const solved = (() => {
+    try {
+      return matchesPattern(replay(puzzle.start, folds), puzzle.target);
+    } catch {
+      return null;
+    }
+  })();
+  if (solved === null) return fail(c, 400, 'Illegal fold');
+  if (!solved) return fail(c, 400, 'That does not match the target');
+
+  const outcome = await recordSolve({
+    dayKey: postDay,
+    today: dayKeyOf(new Date()),
+    username,
+    folds: folds.length,
+    par: puzzle.par,
+  });
+  return c.json<SubmitResponse>({ type: 'submit', ...outcome });
+});
+
+api.post('/share', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  const { postId } = context;
+  if (!username || !postId) return fail(c, 401, 'Log in to share');
+
+  const dayKey = postDayKey();
+  const result = await getResult(dayKey, username);
+  if (!result) return fail(c, 400, 'Solve the puzzle first');
+  if (!(await claimShare(dayKey, username))) {
+    return fail(c, 409, 'Already shared today');
+  }
+
+  const puzzle = await getPuzzle(dayKey);
+  const streak = await getStreak(username, dayKeyOf(new Date()));
+  const overPar = result.folds - result.par;
+  const lines = [
+    `Crease #${puzzle.number} 📄 ${result.folds} folds (par ${result.par}) ${overPar === 0 ? '⛳' : `+${overPar}`}`,
+    streak.current > 1 ? `🔥 ${streak.current}-day streak` : '',
+  ];
+
+  try {
+    const comment = await reddit.submitComment({
+      id: postId,
+      text: lines.filter(Boolean).join('\n\n'),
+      runAs: 'USER',
+    });
+    await confirmShare(dayKey, username, comment.id);
+    return c.json<ShareResponse>({ type: 'share', commentId: comment.id });
+  } catch (error) {
+    await confirmShare(dayKey, username, null);
+    console.error('Share failed', error);
+    return fail(c, 400, 'Could not post your comment');
+  }
+});

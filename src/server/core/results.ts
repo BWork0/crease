@@ -1,0 +1,148 @@
+import { redis } from '@devvit/web/server';
+import type { PlayerResult, Stats, Streak } from '../../shared/api';
+import { addDays } from '../../shared/fold';
+
+/** Hash per day: username -> PlayerResult JSON. First solve counts. */
+const resultsKey = (dayKey: string) => `crease:results:${dayKey}`;
+/** Hash per day: fold count -> number of players. */
+const histogramKey = (dayKey: string) => `crease:hist:${dayKey}`;
+/** Hash per user: current, best, lastDay. */
+const streakKey = (username: string) => `crease:streak:${username}`;
+/** Hash per day: username -> commentId, so each player shares once. */
+const sharesKey = (dayKey: string) => `crease:shared:${dayKey}`;
+
+export const getResult = async (
+  dayKey: string,
+  username: string
+): Promise<PlayerResult | null> => {
+  const raw = await redis.hGet(resultsKey(dayKey), username);
+  if (!raw) return null;
+  const parsed: PlayerResult = JSON.parse(raw);
+  return parsed;
+};
+
+export const getStats = async (
+  dayKey: string,
+  myFolds: number
+): Promise<Stats> => {
+  const histogram = await redis.hGetAll(histogramKey(dayKey));
+  let players = 0;
+  let worse = 0;
+  for (const [folds, count] of Object.entries(histogram)) {
+    const n = Number(count);
+    players += n;
+    if (Number(folds) > myFolds) worse += n;
+  }
+  const others = players - 1;
+  return {
+    players,
+    histogram: Object.fromEntries(
+      Object.entries(histogram).map(([k, v]) => [k, Number(v)])
+    ),
+    betterThan: others > 0 ? Math.round((worse / others) * 100) : 100,
+  };
+};
+
+const EMPTY_STREAK: Streak = { current: 0, best: 0, lastDay: null };
+
+const readStreak = async (username: string): Promise<Streak> => {
+  const raw = await redis.hGetAll(streakKey(username));
+  if (!raw.lastDay) return EMPTY_STREAK;
+  return {
+    current: Number(raw.current ?? 0),
+    best: Number(raw.best ?? 0),
+    lastDay: raw.lastDay,
+  };
+};
+
+/** The streak as of `today`: it is broken once a whole day is missed. */
+export const getStreak = async (
+  username: string,
+  today: string
+): Promise<Streak> => {
+  const streak = await readStreak(username);
+  const alive =
+    streak.lastDay === today || streak.lastDay === addDays(today, -1);
+  return alive ? streak : { ...streak, current: 0 };
+};
+
+const extendStreak = async (
+  username: string,
+  dayKey: string
+): Promise<Streak> => {
+  const streak = await readStreak(username);
+  if (streak.lastDay === dayKey) return streak;
+  const current =
+    streak.lastDay === addDays(dayKey, -1) ? streak.current + 1 : 1;
+  const next: Streak = {
+    current,
+    best: Math.max(streak.best, current),
+    lastDay: dayKey,
+  };
+  await redis.hSet(streakKey(username), {
+    current: String(next.current),
+    best: String(next.best),
+    lastDay: dayKey,
+  });
+  // TODO(day 4): award subreddit user flair at streak milestones (3, 7, 30).
+  return next;
+};
+
+export type RecordOutcome = {
+  result: PlayerResult;
+  streak: Streak;
+  stats: Stats;
+};
+
+/**
+ * Store a verified solve. Only a player's first solve of a day counts; only
+ * solving on the puzzle's own day extends the streak.
+ */
+export const recordSolve = async (opts: {
+  dayKey: string;
+  today: string;
+  username: string;
+  folds: number;
+  par: number;
+}): Promise<RecordOutcome> => {
+  const { dayKey, today, username, folds, par } = opts;
+  const fresh: PlayerResult = { folds, par, solvedAt: Date.now() };
+  const isFirst = await redis.hSetNX(
+    resultsKey(dayKey),
+    username,
+    JSON.stringify(fresh)
+  );
+
+  let result = fresh;
+  if (isFirst) {
+    await redis.hIncrBy(histogramKey(dayKey), String(folds), 1);
+  } else {
+    result = (await getResult(dayKey, username)) ?? fresh;
+  }
+
+  const streak =
+    isFirst && dayKey === today
+      ? await extendStreak(username, dayKey)
+      : await getStreak(username, today);
+
+  return { result, streak, stats: await getStats(dayKey, result.folds) };
+};
+
+/** Reserve the player's one share for the day. False if already shared. */
+export const claimShare = async (
+  dayKey: string,
+  username: string
+): Promise<boolean> =>
+  (await redis.hSetNX(sharesKey(dayKey), username, 'pending')) === 1;
+
+export const confirmShare = async (
+  dayKey: string,
+  username: string,
+  commentId: string | null
+): Promise<void> => {
+  if (commentId) {
+    await redis.hSet(sharesKey(dayKey), { [username]: commentId });
+  } else {
+    await redis.hDel(sharesKey(dayKey), [username]);
+  }
+};

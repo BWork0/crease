@@ -1,0 +1,178 @@
+import { strict as assert } from 'node:assert';
+import { describe, it } from 'node:test';
+import {
+  addDays,
+  applyFold,
+  createSheet,
+  foldShift,
+  foldsForDay,
+  generatePuzzle,
+  isFlapIndex,
+  legalFolds,
+  matchesPattern,
+  minFolds,
+  parseFold,
+  puzzleNumber,
+  replay,
+  undersidePattern,
+  visiblePattern,
+} from '../src/shared/fold.ts';
+
+// Front colors 1..n, back colors 11..(10+n), so every face is distinguishable.
+const strip = (w: number, h: number) =>
+  createSheet(
+    w,
+    h,
+    Array.from({ length: w * h }, (_, i) => i + 1),
+    Array.from({ length: w * h }, (_, i) => i + 11)
+  );
+
+describe('applyFold', () => {
+  it('folds the left cell over and shows its back', () => {
+    const folded = applyFold(strip(2, 1), { side: 'left', line: 1 });
+    assert.deepEqual(visiblePattern(folded), { w: 1, h: 1, colors: [11] });
+    assert.deepEqual(folded.cells[0], [
+      { up: 2, down: 12 },
+      { up: 11, down: 1 },
+    ]);
+  });
+
+  it('folds the right cell over', () => {
+    const folded = applyFold(strip(2, 1), { side: 'right', line: 1 });
+    assert.deepEqual(visiblePattern(folded).colors, [12]);
+  });
+
+  it('handles a short flap (left@1 on width 3)', () => {
+    const folded = applyFold(strip(3, 1), { side: 'left', line: 1 });
+    assert.deepEqual(visiblePattern(folded), { w: 2, h: 1, colors: [11, 3] });
+  });
+
+  it('handles a long flap that overhangs (left@2 on width 3)', () => {
+    const folded = applyFold(strip(3, 1), { side: 'left', line: 2 });
+    assert.deepEqual(visiblePattern(folded), { w: 2, h: 1, colors: [12, 11] });
+    assert.equal(folded.cells[0]?.length, 2);
+    assert.equal(folded.cells[1]?.length, 1);
+  });
+
+  it('handles a long flap from the right (right@1 on width 3)', () => {
+    const folded = applyFold(strip(3, 1), { side: 'right', line: 1 });
+    assert.deepEqual(visiblePattern(folded), { w: 2, h: 1, colors: [13, 12] });
+  });
+
+  it('folds vertically', () => {
+    const top = applyFold(strip(1, 2), { side: 'top', line: 1 });
+    const bottom = applyFold(strip(1, 2), { side: 'bottom', line: 1 });
+    assert.deepEqual(visiblePattern(top).colors, [11]);
+    assert.deepEqual(visiblePattern(bottom).colors, [12]);
+  });
+
+  it('stacks flaps in order, flipping each layer once per fold', () => {
+    const sheet = replay(strip(4, 1), [
+      { side: 'left', line: 2 },
+      { side: 'left', line: 1 },
+    ]);
+    assert.equal(sheet.w, 1);
+    // Bottom to top: col 3, col 0 (flipped once), col 1 (twice), col 2 (once).
+    assert.deepEqual(sheet.cells[0], [
+      { up: 4, down: 14 },
+      { up: 11, down: 1 },
+      { up: 2, down: 12 },
+      { up: 13, down: 3 },
+    ]);
+  });
+
+  it('rejects illegal folds', () => {
+    assert.throws(() => applyFold(strip(2, 1), { side: 'left', line: 2 }));
+    assert.throws(() => applyFold(strip(2, 1), { side: 'top', line: 1 }));
+  });
+});
+
+describe('undersidePattern', () => {
+  it('shows bottom faces mirrored left-to-right', () => {
+    assert.deepEqual(undersidePattern(strip(2, 1)), { w: 2, h: 1, colors: [12, 11] });
+    const folded = applyFold(strip(3, 1), { side: 'left', line: 1 });
+    // Bottom layers are col 1 and col 2 (unflipped): backs 12, 13, mirrored.
+    assert.deepEqual(undersidePattern(folded).colors, [13, 12]);
+  });
+});
+
+describe('foldShift', () => {
+  it('matches every legal fold on assorted sheets without throwing', () => {
+    for (const [w, h] of [[1, 6], [5, 3], [6, 6]] as const) {
+      const sheet = strip(w, h);
+      for (const fold of legalFolds(sheet)) {
+        const out = applyFold(sheet, fold);
+        const shift = foldShift(sheet, fold);
+        const vertical = fold.side === 'left' || fold.side === 'right';
+        // Cells that stay put keep their bottom layer at (old index - shift).
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (isFlapIndex(fold, vertical ? x : y)) continue;
+            const nx = vertical ? x - shift : x;
+            const ny = vertical ? y : y - shift;
+            assert.deepEqual(out.cells[ny * out.w + nx]?.[0], sheet.cells[y * w + x]?.[0]);
+          }
+        }
+        assert.equal(out.cells.length, out.w * out.h);
+        assert.ok(out.cells.every((stack) => stack.length > 0));
+      }
+    }
+    assert.equal(foldShift(strip(6, 1), { side: 'left', line: 2 }), 2);
+    assert.equal(foldShift(strip(6, 1), { side: 'right', line: 1 }), -4);
+    assert.equal(foldShift(strip(6, 1), { side: 'right', line: 4 }), 0);
+  });
+});
+
+describe('minFolds', () => {
+  it('finds the shortest route', () => {
+    const start = strip(4, 4);
+    const target = visiblePattern(
+      replay(start, [
+        { side: 'left', line: 2 },
+        { side: 'top', line: 2 },
+      ])
+    );
+    assert.equal(minFolds(start, target, 4), 2);
+  });
+
+  it('returns null when out of reach', () => {
+    const start = strip(4, 1);
+    const target = visiblePattern(replay(start, [{ side: 'left', line: 2 }]));
+    assert.equal(minFolds(start, target, 0), null);
+  });
+});
+
+describe('parseFold', () => {
+  it('accepts well-formed folds only', () => {
+    assert.deepEqual(parseFold({ side: 'top', line: 3 }), {
+      side: 'top',
+      line: 3,
+    });
+    assert.equal(parseFold({ side: 'up', line: 3 }), null);
+    assert.equal(parseFold({ side: 'top', line: 1.5 }), null);
+    assert.equal(parseFold(null), null);
+  });
+});
+
+describe('days', () => {
+  it('numbers puzzles from the epoch', () => {
+    assert.equal(puzzleNumber('2026-12-01'), 1);
+    assert.equal(puzzleNumber(addDays('2026-12-01', 30)), 31);
+    assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  });
+});
+
+describe('generatePuzzle', () => {
+  it('is deterministic and solvable at par for a full week', () => {
+    for (let i = 0; i < 7; i++) {
+      const day = addDays('2026-12-07', i);
+      const started = performance.now();
+      const { puzzle, solution } = generatePuzzle(day);
+      const ms = performance.now() - started;
+      assert.deepEqual(generatePuzzle(day).puzzle, puzzle);
+      assert.ok(matchesPattern(replay(puzzle.start, solution), puzzle.target));
+      assert.equal(puzzle.par, foldsForDay(day), `par for ${day}`);
+      assert.ok(ms < 2000, `${day} took ${Math.round(ms)}ms`);
+    }
+  });
+});

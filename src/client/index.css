@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+
+/* Cutting mat: keeps cream paper readable in both light and dark mode. */
+.mat {
+  background-color: #23423a;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.paper-shadow {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* Flap flips over the crease, toward the viewer. */
+@keyframes fold-left {
+  to {
+    transform: rotateY(180deg);
+  }
+}
+@keyframes fold-right {
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes fold-top {
+  to {
+    transform: rotateX(-180deg);
+  }
+}
+@keyframes fold-bottom {
+  to {
+    transform: rotateX(180deg);
+  }
+}
+
+/* After a fold the sheet glides from where the paper landed back to center. */
+@keyframes slide-in {
+  from {
+    transform: translate(var(--dx, 0), var(--dy, 0));
+  }
+}
+
+@keyframes pulse-arrow {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 1ms !important;
+  }
+}

@@ -1,0 +1,78 @@
+import type { Outcome } from '../hooks/useCrease';
+
+type ResultCardProps = {
+  number: number;
+  outcome: Outcome;
+  shared: boolean;
+  canShare: boolean;
+  onShare: () => void;
+  onPractice: () => void;
+};
+
+export const ResultCard = ({
+  number,
+  outcome,
+  shared,
+  canShare,
+  onShare,
+  onPractice,
+}: ResultCardProps) => {
+  const { result, streak, stats } = outcome;
+  const overPar = result.folds - result.par;
+  const counts = Object.entries(stats.histogram)
+    .map(([folds, count]) => ({ folds: Number(folds), count }))
+    .sort((a, b) => a.folds - b.folds);
+  const max = Math.max(1, ...counts.map((c) => c.count));
+
+  return (
+    <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-gray-800 p-5 shadow-lg flex flex-col gap-4">
+      <div className="text-center">
+        <p className="text-sm text-gray-500 dark:text-gray-400">Crease #{number}</p>
+        <p className="text-3xl font-bold text-gray-900 dark:text-white">
+          {result.folds} folds {overPar === 0 ? '⛳' : `(+${overPar})`}
+        </p>
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          par {result.par} · better than {stats.betterThan}% of {stats.players} folders
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        {counts.map(({ folds, count }) => (
+          <div key={folds} className="flex items-center gap-2 text-xs">
+            <span className="w-4 text-right text-gray-500">{folds}</span>
+            <div
+              className={`h-4 rounded ${folds === result.folds ? 'bg-[#e4572e]' : 'bg-gray-300 dark:bg-gray-600'}`}
+              style={{ width: `${(count / max) * 100}%`, minWidth: 4 }}
+            />
+            <span className="text-gray-500">{count}</span>
+          </div>
+        ))}
+      </div>
+
+      <p className="text-center text-sm text-gray-700 dark:text-gray-200">
+        🔥 {streak.current}-day streak · best {streak.best}
+      </p>
+
+      <div className="flex gap-2">
+        {canShare && (
+          <button
+            type="button"
+            disabled={shared}
+            onClick={onShare}
+            className="flex-1 rounded-full bg-[#d93900] text-white py-2 font-medium disabled:opacity-50 cursor-pointer"
+          >
+            {shared ? 'Shared' : 'Share in comments'}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onPractice}
+          className="flex-1 rounded-full border border-gray-300 dark:border-gray-600 py-2 text-gray-800 dark:text-gray-100 cursor-pointer"
+        >
+          Fold again
+        </button>
+      </div>
+      {/* TODO(day 3): "next puzzle in hh:mm" countdown */}
+    </div>
+  );
+};

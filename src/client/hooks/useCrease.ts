@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  ErrorResponse,
+  InitResponse,
+  ShareResponse,
+  SubmitResponse,
+} from '../../shared/api';
+import {
+  isLegalFold,
+  matchesPattern,
+  replay,
+  type Fold,
+} from '../../shared/fold';
+
+export type Outcome = Omit<SubmitResponse, 'type'>;
+
+type Phase = 'loading' | 'error' | 'playing' | 'submitting' | 'solved';
+
+const readError = async (res: Response): Promise<string> => {
+  try {
+    const body: ErrorResponse = await res.json();
+    return body.message;
+  } catch {
+    return `HTTP ${res.status}`;
+  }
+};
+
+export const useCrease = () => {
+  const [init, setInit] = useState<InitResponse | null>(null);
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [folds, setFolds] = useState<Fold[]>([]);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [shared, setShared] = useState(false);
+  const [peek, setPeek] = useState(false);
+  /** Whether the latest change to `folds` was a new fold (drives the glide-in). */
+  const [lastAction, setLastAction] = useState<'fold' | 'undo' | 'reset' | null>(null);
+  const submitted = useRef(false);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch('/api/init');
+        if (!res.ok) throw new Error(await readError(res));
+        const data: InitResponse = await res.json();
+        setInit(data);
+        if (data.result && data.stats) {
+          setOutcome({ result: data.result, streak: data.streak, stats: data.stats });
+          setPhase('solved');
+        } else {
+          setPhase('playing');
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        setPhase('error');
+      }
+    };
+    void load();
+  }, []);
+
+  const sheet = useMemo(
+    () => (init ? replay(init.puzzle.start, folds) : null),
+    [init, folds]
+  );
+
+  const solved =
+    sheet !== null && init !== null && matchesPattern(sheet, init.puzzle.target);
+
+  // Submit the first time the sheet matches the target.
+  useEffect(() => {
+    if (!solved || !init || submitted.current) return;
+    submitted.current = true;
+    setPhase('submitting');
+    const submit = async () => {
+      try {
+        const res = await fetch('/api/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dayKey: init.puzzle.dayKey, folds }),
+        });
+        if (!res.ok) throw new Error(await readError(res));
+        const data: SubmitResponse = await res.json();
+        setOutcome({ result: data.result, streak: data.streak, stats: data.stats });
+      } catch (err) {
+        // Still a solve on screen; just not saved (e.g. logged out).
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      setPhase('solved');
+    };
+    void submit();
+  }, [solved, init, folds]);
+
+  const fold = useCallback(
+    (next: Fold) => {
+      if (phase !== 'playing' || solved || !sheet) return;
+      if (!isLegalFold(sheet, next)) return;
+      setLastAction('fold');
+      setFolds((prev) => [...prev, next]);
+    },
+    [phase, solved, sheet]
+  );
+
+  const undo = useCallback(() => {
+    if (phase !== 'playing') return;
+    setLastAction('undo');
+    setFolds((prev) => prev.slice(0, -1));
+  }, [phase]);
+
+  const reset = useCallback(() => {
+    if (phase !== 'playing') return;
+    setLastAction('reset');
+    setFolds([]);
+  }, [phase]);
+
+  /** Replay an already-solved puzzle for fun; results are not re-recorded. */
+  const practice = useCallback(() => {
+    submitted.current = true;
+    setLastAction('reset');
+    setFolds([]);
+    setPhase('playing');
+  }, []);
+
+  const share = useCallback(async (): Promise<string> => {
+    const res = await fetch('/api/share', { method: 'POST' });
+    if (!res.ok) throw new Error(await readError(res));
+    const data: ShareResponse = await res.json();
+    setShared(true);
+    return data.commentId;
+  }, []);
+
+  return {
+    init,
+    phase,
+    error,
+    sheet,
+    folds,
+    solved,
+    outcome,
+    shared,
+    peek,
+    setPeek,
+    lastAction,
+    fold,
+    undo,
+    reset,
+    practice,
+    share,
+  } as const;
+};

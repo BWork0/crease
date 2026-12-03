@@ -1,0 +1,53 @@
+import type { Fold, Puzzle } from './fold';
+
+export type PlayerResult = {
+  folds: number;
+  par: number;
+  solvedAt: number;
+};
+
+export type Streak = {
+  current: number;
+  best: number;
+  lastDay: string | null;
+};
+
+/** How many players solved today's puzzle in N folds. Only sent after solving. */
+export type Stats = {
+  players: number;
+  histogram: Record<string, number>;
+  /** Percent of other solvers who used more folds than you (0-100). */
+  betterThan: number;
+};
+
+export type InitResponse = {
+  type: 'init';
+  puzzle: Puzzle;
+  username: string | null;
+  isToday: boolean;
+  result: PlayerResult | null;
+  streak: Streak;
+  stats: Stats | null;
+};
+
+export type SubmitRequest = {
+  dayKey: string;
+  folds: Fold[];
+};
+
+export type SubmitResponse = {
+  type: 'submit';
+  result: PlayerResult;
+  streak: Streak;
+  stats: Stats;
+};
+
+export type ShareResponse = {
+  type: 'share';
+  commentId: string;
+};
+
+export type ErrorResponse = {
+  status: 'error';
+  message: string;
+};
