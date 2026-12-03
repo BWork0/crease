@@ -1,0 +1,126 @@
+# Crease: project guide for Claude
+
+Crease is a daily paper-folding puzzle for Reddit, built on Devvit Web for
+**Reddit's Game of the Day Hackathon 2026**. Each day a 6×6 two-sided sheet is
+posted; players fold it along grid lines until the top view matches a target
+pattern, in as few folds as possible (par). See `ROADMAP.md` for hackathon
+rules, deadlines and what is left to do. `AGENTS.md` (from Reddit's template)
+has the Devvit Web rules; follow it too.
+
+- Registered Reddit app name: **`crease-a-day`** (`devvit.json`, `package.json`).
+  Players never see it; titles say "Crease #N".
+- The app is installed and working on the developer's test subreddit (via `npm run dev`).
+- Based on `reddit/devvit-template-react`: React 19, Tailwind 4, Vite 8,
+  Hono server, `@devvit/web` 0.15.4. Node 24+ (dev machine has Node 26).
+
+## Commands
+
+```sh
+npm test               # node --test on tests/**/*.test.ts (fold engine)
+npm run test:types     # tsc --build + tools/tsconfig.test.json
+npm run lint
+npm run build          # vite build -> dist/client, dist/server
+npm run dev            # devvit playtest (uploads, live on the test subreddit)
+npm run preview:local  # plain-browser preview with mocked Devvit + API, :5173
+npm run deploy         # types + lint + devvit upload
+```
+
+Never run `npm run launch` / `devvit publish` during the hackathon (keep the
+app uploaded and playtestable, not published).
+
+## Layout
+
+- `src/shared/fold.ts`: **the core.** Fold engine, daily generator, date helpers.
+  Used by client (play), server (generate + verify) and tests.
+  Must have **no relative imports** (Node's test runner loads it directly).
+- `src/shared/api.ts`: request/response types.
+- `src/server/index.ts`: Hono app; `/api/*` and `/internal/{menu,triggers,scheduler}`.
+- `src/server/routes/api.ts`: `GET /api/init`, `POST /api/submit`, `POST /api/share`.
+- `src/server/core/puzzle.ts`: puzzle cache. `post.ts`: daily post creation.
+  `results.ts`: results, histogram, streaks, share claims.
+- `src/client/splash.tsx`: inline feed view (keep light). `game.tsx`: expanded view.
+- `src/client/components/Board.tsx`: interaction + fold animation.
+  `PatternView.tsx`: static grid. `ResultCard.tsx`: post-solve card.
+- `src/client/hooks/useCrease.ts`: game state, submit, share, peek, lastAction.
+- `src/client/index.css`: cutting-mat theme, fold/slide keyframes.
+- `tests/fold.test.ts`: engine and generator tests (imports `../src/shared/fold.ts`).
+- `tools/preview/`: local preview harness (Vite config + `@devvit/web/client` mock).
+- `screenshots/`: latest UI screenshots (phone 390×844 @2x).
+
+## Fold model (src/shared/fold.ts)
+
+- `Sheet = { w, h, cells: Layer[][] }`, row-major, each cell a stack bottom→top.
+  `Layer = { up, down }` (palette indices facing viewer / table).
+- `Fold = { side: 'left'|'right'|'top'|'bottom', line }`. `side` is the part
+  that is **lifted and folded over the top**; `line` is the crease index
+  (1..w-1 for left/right, 1..h-1 for top/bottom).
+- Folding mirrors flap cells across the crease (`2*line-1-c`), reverses each
+  flap stack and flips every layer, then places it on top. The result is always
+  a full rectangle; coordinates are re-normalized to start at 0.
+  `foldShift(sheet, fold)` = where the new origin sits in old coordinates (the UI
+  uses it to glide the sheet from where the paper landed back to center).
+- `visiblePattern` = top `up` colors; `undersidePattern` = bottom `down` colors,
+  mirrored left↔right (what "Flip over" shows).
+- `minFolds` = BFS over full sheet states with pruning (dims never grow; each
+  fold shrinks one dim). Used for par.
+- Generator: `generatePuzzle(dayKey)` is deterministic (seed `crease:${dayKey}`).
+  6×6 sheet; front = random mix of palette[1]/[2]; back = palette[0] (cream).
+  Folds by UTC weekday: Sun 5, Mon 2, Tue 2, Wed 3, Thu 3, Fri 4, Sat 4.
+  Retries until BFS par equals the wanted count. About 0.2 s per puzzle.
+  **Changing the generator changes every past/future puzzle**: bump the Redis
+  cache prefix in `server/core/puzzle.ts` if you do it after launch.
+- `EPOCH_DAY = '2026-12-01'` is puzzle #1. Days are UTC `YYYY-MM-DD`.
+
+## Server behaviour
+
+- A post's day comes from `context.postData.dayKey` (set at creation); posts
+  without it show today's puzzle. Future days return 404.
+- `/api/submit` validates folds (`parseFold`, max 20), **replays them
+  server-side** and checks the target. Only the first solve per user/day counts
+  (`hSetNX`). Only solving on the puzzle's own day extends the streak.
+- `/api/share` posts a comment **as the user** (`runAs: 'USER'`, needs
+  `permissions.reddit.scope: "user"`); one share per user/day.
+- Daily post: cron `1 0 * * *` (00:01 UTC) → `/internal/scheduler/daily-post`,
+  plus `onAppInstall` trigger and the mod menu item "Crease: post today's
+  puzzle". All go through `ensureDailyPost`, deduped with `hSetNX`.
+- Redis keys (all prefixed `crease:`): `puzzle:{day}` (JSON cache),
+  `posts:{subreddit}` (hash day→postId), `results:{day}` (hash user→result),
+  `hist:{day}` (hash folds→count), `streak:{user}` (hash current/best/lastDay),
+  `shared:{day}` (hash user→commentId).
+
+## Client behaviour
+
+- Board: any tap selects the **nearest** crease (fixes taps at crossings);
+  with a crease selected, a tap within 0.22 cell of a line reselects/deselects,
+  elsewhere folds the tapped side. Selected crease = yellow line plus arrows on
+  both halves. Fold = 420 ms 3D flip (`FOLD_MS`), then the Board remounts
+  (`key={folds.length}`) and glides from `enterFrom` to center.
+- "Flip over" toggles the underside view (folding disabled while on).
+- Theme: dark green cutting mat (`.mat`) in both light and dark mode, so the
+  cream paper always has contrast.
+
+## Conventions and gotchas
+
+- AGENTS.md rules: type aliases not interfaces, named exports, **no type
+  casts**, use `navigateTo`/`showToast` from `@devvit/web/client` (no
+  `window.location`/`alert`). Keep `splash.html` light.
+- Tests live in `tests/` (not `src/`) and import with the `.ts` extension; they
+  are type-checked by `tools/tsconfig.test.json` and are not linted.
+- `redis.set(..., { nx: true })` returns an ambiguous string; use `hSetNX`
+  (returns 1/0) for claims.
+- The devvit.json schema is local:
+  `node_modules/@devvit/shared-types/schemas/config-file.v1.json`. API types:
+  `node_modules/@devvit/reddit`, `@devvit/redis`, `@devvit/scheduler`.
+  **WebFetch is blocked for devpost.com and developers.reddit.com**; read the
+  installed packages instead.
+- `devvit init` only checks the local name; `playtest` checks Reddit's servers.
+  It also fails if `dist/client/*.html` is missing; run `npm run build`.
+- npm warns that esbuild/protobufjs install scripts aren't approved; builds work
+  anyway.
+- Screenshots: start `npm run preview:local`, then drive it with
+  `playwright-core` installed **outside the repo** (for example in the session
+  scratchpad) using `executablePath: '/usr/bin/google-chrome'`. Board taps are
+  positions on `getByRole('application')`: crease at `line*cell`, sides at
+  cell centers. Get the solution from `generatePuzzle(day).solution`.
+- Git: branch `master`. End commit messages with
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Commit only when asked.
