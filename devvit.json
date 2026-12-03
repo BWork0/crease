@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "crease-daily",
+  "name": "crease-a-day",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
