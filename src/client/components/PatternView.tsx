@@ -4,9 +4,11 @@ type PatternViewProps = {
   pattern: Pattern;
   palette: string[];
   cellSize: number;
+  /** Cell borders; turn off for tiny swatches where they would drown the colors. */
+  gridLines?: boolean;
 };
 
-export const PatternView = ({ pattern, palette, cellSize }: PatternViewProps) => (
+export const PatternView = ({ pattern, palette, cellSize, gridLines = true }: PatternViewProps) => (
   <div
     className="grid paper-shadow"
     style={{
@@ -17,7 +19,7 @@ export const PatternView = ({ pattern, palette, cellSize }: PatternViewProps) =>
     {pattern.colors.map((color, i) => (
       <div
         key={i}
-        className="border border-black/10"
+        className={gridLines ? 'border border-black/10' : undefined}
         style={{ background: palette[color] }}
       />
     ))}

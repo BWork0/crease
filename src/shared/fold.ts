@@ -276,22 +276,113 @@ const FOLDS_BY_WEEKDAY = [5, 2, 2, 3, 3, 4, 4] as const;
 export const foldsForDay = (dayKey: string): number =>
   FOLDS_BY_WEEKDAY[new Date(`${dayKey}T00:00:00Z`).getUTCDay()] ?? 3;
 
-// TODO(tuning): pick palettes and front patterns that read well when folded.
+/**
+ * Palettes are [back, back accent, front A, front B]. The back is paper-like
+ * (cream plus a muted second tone); the front colors are saturated, so a
+ * target always shows which cells are face-up and which were flipped.
+ */
 const PALETTES: readonly string[][] = [
-  ['#f4ead9', '#e4572e', '#2e86ab'],
-  ['#f4ead9', '#3a7d44', '#f3a712'],
-  ['#f4ead9', '#6c4ab6', '#ef767a'],
+  ['#f4ead9', '#d2b48c', '#e4572e', '#2e86ab'],
+  ['#f4ead9', '#b9c4cc', '#3a7d44', '#f3a712'],
+  ['#f4ead9', '#d2b48c', '#6c4ab6', '#ef767a'],
+  ['#f4ead9', '#b9c4cc', '#d1495b', '#1d6f72'],
 ];
 
 const SHEET_SIZE = 6;
-const MIN_TARGET_CELLS = 4;
-const MAX_ATTEMPTS = 40;
+/** A target must be at least this wide and tall, so it reads as a picture. */
+const MIN_TARGET_SIDE = 2;
+/** Reject targets where one color covers this share or more of the cells. */
+const MAX_COLOR_SHARE = 0.75;
+/** Fold sequences tried per front pattern before picking a new one. */
+const ATTEMPTS_PER_FRONT = 60;
+const MAX_FRONTS = 6;
+
+/** A 0/1 motif on the sheet's grid. */
+type Motif = (x: number, y: number) => number;
+
+const last = SHEET_SIZE - 1;
+const ring = (x: number, y: number) => Math.min(x, y, last - x, last - y);
+
+/**
+ * Structured front patterns: stripes, blocks, rings, diagonals and small
+ * mirrored or repeated tiles. Each takes the PRNG for its own parameters.
+ */
+const FRONT_MOTIFS: readonly ((rand: () => number) => Motif)[] = [
+  (rand) => {
+    const k = 1 + Math.floor(rand() * 2);
+    return rand() < 0.5 ? (x) => Math.floor(x / k) % 2 : (_x, y) => Math.floor(y / k) % 2;
+  },
+  (rand) => {
+    const k = 1 + Math.floor(rand() * 3);
+    return (x, y) => (Math.floor(x / k) + Math.floor(y / k)) % 2;
+  },
+  () => (x, y) => ring(x, y) % 2,
+  () => (x, y) => Number(ring(x, y) === 1),
+  (rand) => {
+    const k = 1 + Math.floor(rand() * 2);
+    return rand() < 0.5
+      ? (x, y) => Math.floor((x + y) / k) % 2
+      : (x, y) => Math.floor((x + last - y) / k) % 2;
+  },
+  () => (x, y) => Number(x === 2 || x === 3 || y === 2 || y === 3),
+  () => (x, y) => Number(Math.abs(x - 2.5) + Math.abs(y - 2.5) <= 2),
+  // A random 3x3 tile, mirrored into the four quarters (kaleidoscope).
+  (rand) => {
+    const tile = Array.from({ length: 9 }, () => Number(rand() < 0.5));
+    return (x, y) => {
+      const tx = x < 3 ? x : last - x;
+      const ty = y < 3 ? y : last - y;
+      return tile[ty * 3 + tx] ?? 0;
+    };
+  },
+  // A random 2x2 or 3x3 tile repeated across the sheet.
+  (rand) => {
+    const k = 2 + Math.floor(rand() * 2);
+    const tile = Array.from({ length: k * k }, () => Number(rand() < 0.5));
+    return (x, y) => tile[(y % k) * k + (x % k)] ?? 0;
+  },
+];
+
+/** Back patterns, in the two back colors. Plain cream is the most common. */
+const BACK_MOTIFS: readonly ((rand: () => number) => Motif)[] = [
+  () => () => 0,
+  () => () => 0,
+  (rand) => {
+    const k = 2 + Math.floor(rand() * 2);
+    return rand() < 0.5 ? (x) => Math.floor(x / k) % 2 : (_x, y) => Math.floor(y / k) % 2;
+  },
+  () => (x, y) => Number(ring(x, y) === 0),
+  () => (x, y) => (Math.floor(x / 3) + Math.floor(y / 3)) % 2,
+];
+
+const motifCells = (motif: Motif, a: ColorId, b: ColorId): ColorId[] =>
+  Array.from({ length: SHEET_SIZE * SHEET_SIZE }, (_, i) =>
+    motif(i % SHEET_SIZE, Math.floor(i / SHEET_SIZE)) ? b : a
+  );
+
+/**
+ * Large enough, no single color dominates, and it shows both sides of the
+ * paper (a back color, 0/1, and a front color, 2/3), so it is never just
+ * "hide the front" or "fold nothing over".
+ */
+export const isReadableTarget = (target: Pattern): boolean => {
+  if (target.w < MIN_TARGET_SIDE || target.h < MIN_TARGET_SIDE) return false;
+  const counts = new Map<ColorId, number>();
+  for (const color of target.colors) counts.set(color, (counts.get(color) ?? 0) + 1);
+  const top = Math.max(...counts.values());
+  const showsBack = target.colors.some((c) => c <= 1);
+  const showsFront = target.colors.some((c) => c >= 2);
+  return showsBack && showsFront && top / target.colors.length < MAX_COLOR_SHARE;
+};
 
 export type GeneratedPuzzle = { puzzle: Puzzle; solution: Fold[] };
 
 /**
- * Same day key, same puzzle, on every server. The back of the paper is
- * palette[0]; the front mixes palette[1] and palette[2].
+ * Same day key, same puzzle, on every server. The front is a structured
+ * motif in palette[2]/[3], the back a plain or patterned palette[0]/[1].
+ * Random fold sequences are tried until one gives a readable target whose
+ * shortest solution (BFS) is exactly the day's fold count; if a front makes
+ * that hard (symmetric motifs allow shortcuts), a new front is drawn.
  */
 export const generatePuzzle = (dayKey: string): GeneratedPuzzle => {
   const rand = seededRandom(`crease:${dayKey}`);
@@ -302,39 +393,34 @@ export const generatePuzzle = (dayKey: string): GeneratedPuzzle => {
   };
 
   const palette = pick(PALETTES);
-  const n = SHEET_SIZE * SHEET_SIZE;
-  const front = Array.from({ length: n }, () => (rand() < 0.5 ? 1 : 2));
-  const back = Array.from({ length: n }, () => 0);
-  const start = createSheet(SHEET_SIZE, SHEET_SIZE, front, back);
   const wanted = foldsForDay(dayKey);
+  const number = puzzleNumber(dayKey);
 
   let best: GeneratedPuzzle | null = null;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const solution: Fold[] = [];
-    let sheet = start;
-    for (let i = 0; i < wanted; i++) {
-      const options = legalFolds(sheet);
-      if (options.length === 0) break;
-      const fold = pick(options);
-      solution.push(fold);
-      sheet = applyFold(sheet, fold);
+  for (let f = 0; f < MAX_FRONTS; f++) {
+    const swap = rand() < 0.5;
+    const front = motifCells(pick(FRONT_MOTIFS)(rand), swap ? 3 : 2, swap ? 2 : 3);
+    const back = motifCells(pick(BACK_MOTIFS)(rand), 0, 1);
+    const start = createSheet(SHEET_SIZE, SHEET_SIZE, front, back);
+
+    for (let attempt = 0; attempt < ATTEMPTS_PER_FRONT; attempt++) {
+      const solution: Fold[] = [];
+      let sheet = start;
+      for (let i = 0; i < wanted; i++) {
+        const fold = pick(legalFolds(sheet));
+        solution.push(fold);
+        sheet = applyFold(sheet, fold);
+      }
+      const target = visiblePattern(sheet);
+      if (!isReadableTarget(target)) continue;
+      const par = minFolds(start, target, solution.length) ?? solution.length;
+      const candidate: GeneratedPuzzle = {
+        puzzle: { dayKey, number, palette: [...palette], start, target, par },
+        solution,
+      };
+      if (par === wanted) return candidate;
+      if (!best || par > best.puzzle.par) best = candidate;
     }
-    if (sheet.w * sheet.h < MIN_TARGET_CELLS) continue;
-    const target = visiblePattern(sheet);
-    const par = minFolds(start, target, solution.length) ?? solution.length;
-    const candidate: GeneratedPuzzle = {
-      puzzle: {
-        dayKey,
-        number: puzzleNumber(dayKey),
-        palette: [...palette],
-        start,
-        target,
-        par,
-      },
-      solution,
-    };
-    if (par === wanted) return candidate;
-    if (!best || par > best.puzzle.par) best = candidate;
   }
   if (!best) throw new Error(`Could not generate a puzzle for ${dayKey}`);
   return best;

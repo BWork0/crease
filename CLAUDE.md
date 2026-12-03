@@ -66,11 +66,16 @@ app uploaded and playtestable, not published).
 - `minFolds` = BFS over full sheet states with pruning (dims never grow; each
   fold shrinks one dim). Used for par.
 - Generator: `generatePuzzle(dayKey)` is deterministic (seed `crease:${dayKey}`).
-  6×6 sheet; front = random mix of palette[1]/[2]; back = palette[0] (cream).
+  6×6 sheet. Palette = `[back, back accent, front A, front B]`. Front = a
+  structured motif (stripes, checks, rings, diagonals, cross, diamond,
+  mirrored/repeated tiles) in palette[2]/[3]; back = plain cream or a simple
+  two-tone pattern in palette[0]/[1].
   Folds by UTC weekday: Sun 5, Mon 2, Tue 2, Wed 3, Thu 3, Fri 4, Sat 4.
-  Retries until BFS par equals the wanted count. About 0.2 s per puzzle.
+  Tries random fold sequences until the target passes `isReadableTarget`
+  (≥2×2, no color ≥75%, shows a back and a front color) and BFS par equals
+  the wanted count; draws a new front after 60 misses. Up to ~0.8 s on Sundays.
   **Changing the generator changes every past/future puzzle**: bump the Redis
-  cache prefix in `server/core/puzzle.ts` if you do it after launch.
+  cache prefix in `server/core/puzzle.ts` (now `crease:puzzle:v2:`).
 - `EPOCH_DAY = '2026-12-01'` is puzzle #1. Days are UTC `YYYY-MM-DD`.
 
 ## Server behaviour
@@ -85,7 +90,7 @@ app uploaded and playtestable, not published).
 - Daily post: cron `1 0 * * *` (00:01 UTC) → `/internal/scheduler/daily-post`,
   plus `onAppInstall` trigger and the mod menu item "Crease: post today's
   puzzle". All go through `ensureDailyPost`, deduped with `hSetNX`.
-- Redis keys (all prefixed `crease:`): `puzzle:{day}` (JSON cache),
+- Redis keys (all prefixed `crease:`): `puzzle:v2:{day}` (JSON cache),
   `posts:{subreddit}` (hash day→postId), `results:{day}` (hash user→result),
   `hist:{day}` (hash folds→count), `streak:{user}` (hash current/best/lastDay),
   `shared:{day}` (hash user→commentId).
@@ -123,6 +128,8 @@ app uploaded and playtestable, not published).
   `playwright-core` installed **outside the repo** (for example in the session
   scratchpad) using `executablePath: '/usr/bin/google-chrome'`. Board taps are
   positions on `getByRole('application')`: crease at `line*cell`, sides at
-  cell centers. Get the solution from `generatePuzzle(day).solution`.
+  cell centers (tap the middle cell's center on the other axis, not near a
+  crease). Get the solution from `generatePuzzle(day).solution`. Add
+  `?day=YYYY-MM-DD` to the preview URL to load any day.
 - Git: branch `master`. End commit messages with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Commit only when asked.

@@ -8,6 +8,7 @@ import {
   foldsForDay,
   generatePuzzle,
   isFlapIndex,
+  isReadableTarget,
   legalFolds,
   matchesPattern,
   minFolds,
@@ -174,5 +175,45 @@ describe('generatePuzzle', () => {
       assert.equal(puzzle.par, foldsForDay(day), `par for ${day}`);
       assert.ok(ms < 2000, `${day} took ${Math.round(ms)}ms`);
     }
+  });
+
+  it('makes readable targets that show both sides, for four weeks', () => {
+    for (let i = 0; i < 28; i++) {
+      const day = addDays('2026-12-01', i);
+      const { puzzle } = generatePuzzle(day);
+      const { target, palette } = puzzle;
+      assert.equal(puzzle.par, foldsForDay(day), `par for ${day}`);
+      assert.ok(isReadableTarget(target), `${day} target is readable`);
+      assert.ok(target.w >= 2 && target.h >= 2, `${day} target is at least 2x2`);
+      assert.equal(palette.length, 4);
+      const counts = new Map<number, number>();
+      for (const c of target.colors) counts.set(c, (counts.get(c) ?? 0) + 1);
+      assert.ok(Math.max(...counts.values()) / target.colors.length < 0.8, `${day} not one color`);
+    }
+  });
+
+  it('puts the front on palette[2]/[3] and the back on palette[0]/[1]', () => {
+    const { puzzle } = generatePuzzle('2026-12-07');
+    for (const stack of puzzle.start.cells) {
+      assert.equal(stack.length, 1);
+      assert.ok(stack[0] && stack[0].up >= 2 && stack[0].down <= 1);
+    }
+  });
+});
+
+describe('isReadableTarget', () => {
+  const pattern = (w: number, h: number, colors: number[]) => ({ w, h, colors });
+  it('rejects one-wide strips', () => {
+    assert.equal(isReadableTarget(pattern(1, 4, [0, 2, 0, 2])), false);
+  });
+  it('rejects targets dominated by one color', () => {
+    assert.equal(isReadableTarget(pattern(2, 2, [0, 0, 0, 2])), false);
+  });
+  it('rejects targets that hide the whole front or show no back', () => {
+    assert.equal(isReadableTarget(pattern(2, 2, [0, 1, 0, 1])), false);
+    assert.equal(isReadableTarget(pattern(2, 2, [2, 3, 2, 3])), false);
+  });
+  it('accepts a mixed 2x2', () => {
+    assert.equal(isReadableTarget(pattern(2, 2, [0, 2, 3, 1])), true);
   });
 });

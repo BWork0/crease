@@ -1,7 +1,8 @@
 import { redis } from '@devvit/web/server';
 import { generatePuzzle, type Puzzle } from '../../shared/fold';
 
-const puzzleKey = (dayKey: string) => `crease:puzzle:${dayKey}`;
+/** v2: structured fronts, patterned backs, readable targets (Dec 2026). */
+const puzzleKey = (dayKey: string) => `crease:puzzle:v2:${dayKey}`;
 
 /**
  * Generation is deterministic, so the cache only saves the par search

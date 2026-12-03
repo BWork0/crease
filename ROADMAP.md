@@ -59,12 +59,11 @@ the official rules page before submitting.
 
 ### P1: raise judging scores (Dec 4–6)
 
-- [ ] **Puzzle tuning (Daily Content).** The front is random noise and the back
-      is flat cream, so targets often read as "hide everything but X". Try
-      structured front patterns (stripes, blocks, motifs), a patterned or
-      two-tone back, and readable targets (for example, reject ones that are
-      ≥80% one color). Re-check that Monday is easy and Sunday hard. Bump the
-      puzzle cache prefix if puzzles change after real players start.
+- [x] **Puzzle tuning (Daily Content).** Structured front motifs, plain or
+      two-tone backs, readable targets (≥2×2, no color ≥75%, both sides of
+      the paper visible). Over 12 weeks: 0 targets ≥80% one color (was 39/84);
+      random play hits the target ~30/10k on Mon/Tue, ~4 Wed/Thu, ~5 Fri/Sat,
+      ~1 Sun. Cache prefix bumped to `puzzle:v2:`.
 - [ ] **Onboarding (UX).** A first-visit 1-fold tutorial or ghost-hand hint;
       explain par and the paper back without text walls.
 - [ ] **Result card.** Countdown to the next puzzle (fills the empty space);

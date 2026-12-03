@@ -1,5 +1,6 @@
 import { context, reddit, redis } from '@devvit/web/server';
-import { foldsForDay, puzzleNumber } from '../../shared/fold';
+import { puzzleNumber } from '../../shared/fold';
+import { getPuzzle } from './puzzle';
 
 const WEEKDAYS = [
   'Sunday',
@@ -31,9 +32,10 @@ export const ensureDailyPost = async (dayKey: string): Promise<DailyPost> => {
 
   try {
     const number = puzzleNumber(dayKey);
+    const { par } = await getPuzzle(dayKey);
     const weekday = WEEKDAYS[new Date(`${dayKey}T00:00:00Z`).getUTCDay()];
     const post = await reddit.submitCustomPost({
-      title: `Crease #${number} · ${weekday} fold (par ${foldsForDay(dayKey)})`,
+      title: `Crease #${number} · ${weekday} fold (par ${par})`,
       postData: { dayKey },
       textFallback: {
         text: `Crease #${number}: fold the paper to match the pattern. Open on new Reddit or in the app to play.`,

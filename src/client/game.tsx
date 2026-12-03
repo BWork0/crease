@@ -3,7 +3,7 @@ import './index.css';
 import { StrictMode, useMemo, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showToast } from '@devvit/web/client';
-import { foldShift, isVertical, replay } from '../shared/fold';
+import { foldShift, isVertical, replay, undersidePattern } from '../shared/fold';
 import { Board, type Offset } from './components/Board';
 import { PatternView } from './components/PatternView';
 import { ResultCard } from './components/ResultCard';
@@ -28,6 +28,9 @@ export const App = () => {
     return { dx: 0, dy: (shift + (game.sheet.h - before.h) / 2) * cellSize };
   }, [game.folds, game.lastAction, game.init, game.sheet, cellSize]);
 
+  // The back as "Flip over" shows it, for the header swatch.
+  const back = useMemo(() => (game.init ? undersidePattern(game.init.puzzle.start) : null), [game.init]);
+
   if (game.phase === 'loading') {
     return <Screen><p className="text-white/80 m-auto">Unfolding today's sheet…</p></Screen>;
   }
@@ -36,7 +39,6 @@ export const App = () => {
   }
 
   const { puzzle, username } = game.init;
-  const backColor = puzzle.palette[puzzle.start.cells[0]?.[0]?.down ?? 0];
   const share = async () => {
     try {
       await game.share();
@@ -57,7 +59,7 @@ export const App = () => {
           </p>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
             Paper back
-            <span className="inline-block w-3.5 h-3.5 rounded-sm border border-black/20" style={{ background: backColor }} />
+            {back && <PatternView pattern={back} palette={puzzle.palette} cellSize={3} gridLines={false} />}
           </p>
         </div>
         <div className="flex flex-col items-center gap-1">
