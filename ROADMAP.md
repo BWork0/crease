@@ -85,9 +85,11 @@ the official rules page before submitting.
       The result card shows "New flair unlocked" or "N more days to 🔥7".
       **Verify on Reddit on Dec 6** (first possible 3-day streak): flair shows
       next to your name; logs say `flair: u/... -> Crease 🔥3`.
-- [ ] **Devvit Journeys (bonus).** Enable `permissions.journeys`, instrument
-      start/fold/solve/share. Needs Reddit approval of the journey map, so
-      request early.
+- [ ] **Devvit Journeys (bonus). Deferred (Dec 4).** Events are dropped
+      until Reddit allowlists the app and are always dropped for playtest
+      versions; @devvit 0.15.4 has only the protos (telemetry plugin:
+      start/progress/interaction/end), no client/server helper, so it likely
+      needs an SDK upgrade. Revisit Dec 7 if time allows.
 - [x] Splash: "Fold this → Into this" (start sheet and goal side by side),
       "Par N · can you match it?", "🔥 Keep your N-day streak going" for a live
       streak, and "N people have folded today" / "Be the first to fold today".
