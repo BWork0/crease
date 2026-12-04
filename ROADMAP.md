@@ -77,8 +77,9 @@ the official rules page before submitting.
       back swatch glows. Goal picture is ~2× bigger. Remembered in
       localStorage; confirmed it persists inside Reddit (Dec 4). Arrow taps
       always fold (they used to land on a line and reselect).
-- [ ] **Result card.** Countdown to the next puzzle (fills the empty space);
-      an emoji/visual summary in the share comment.
+- [x] **Result card.** Live "Next Crease in hh:mm:ss" countdown (to UTC
+      midnight). The share comment shows the goal as emoji squares (no
+      spoiler: the goal is public), the score vs par and the streak.
 - [ ] **Streak flair (Reddit-y).** TODO in `server/core/results.ts`: set user
       flair at 3/7/30-day streaks (`reddit.setUserFlair`). Don't clobber
       existing user flair without care.

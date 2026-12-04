@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { msUntilNextDay } from '../../shared/fold';
 import type { Outcome } from '../hooks/useCrease';
 
 type ResultCardProps = {
@@ -72,7 +74,27 @@ export const ResultCard = ({
           Fold again
         </button>
       </div>
-      {/* TODO(day 3): "next puzzle in hh:mm" countdown */}
+      <Countdown />
+    </div>
+  );
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Time to the next daily puzzle (UTC midnight), ticking every second. */
+const Countdown = () => {
+  const [left, setLeft] = useState(() => msUntilNextDay(new Date()));
+  useEffect(() => {
+    const id = window.setInterval(() => setLeft(msUntilNextDay(new Date())), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const s = Math.floor(left / 1000);
+  return (
+    <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-center">
+      <p className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Next Crease in</p>
+      <p className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white" aria-live="off">
+        {pad(Math.floor(s / 3600))}:{pad(Math.floor((s % 3600) / 60))}:{pad(s % 60)}
+      </p>
     </div>
   );
 };

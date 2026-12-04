@@ -244,6 +244,10 @@ export const dayKeyOf = (date: Date): string => date.toISOString().slice(0, 10);
 export const addDays = (dayKey: string, days: number): string =>
   dayKeyOf(new Date(Date.parse(`${dayKey}T00:00:00Z`) + days * DAY_MS));
 
+/** Milliseconds until the next UTC day (and puzzle) starts. */
+export const msUntilNextDay = (now: Date): number =>
+  Date.parse(`${addDays(dayKeyOf(now), 1)}T00:00:00Z`) - now.getTime();
+
 export const puzzleNumber = (dayKey: string): number =>
   Math.round(
     (Date.parse(`${dayKey}T00:00:00Z`) - Date.parse(`${EPOCH_DAY}T00:00:00Z`)) /

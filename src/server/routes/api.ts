@@ -14,6 +14,7 @@ import {
   replay,
   type Fold,
 } from '../../shared/fold';
+import { shareText } from '../../shared/share';
 import { getPuzzle } from '../core/puzzle';
 import {
   claimShare,
@@ -125,13 +126,14 @@ api.post('/share', async (c) => {
 
   const puzzle = await getPuzzle(dayKey);
   const streak = await getStreak(username, dayKeyOf(new Date()));
-  const overPar = result.folds - result.par;
-  const lines = [
-    `Crease #${puzzle.number} 📄 ${result.folds} folds (par ${result.par}) ${overPar === 0 ? '⛳' : `+${overPar}`}`,
-    streak.current > 1 ? `🔥 ${streak.current}-day streak` : '',
-  ];
-
-  const text = lines.filter(Boolean).join('\n\n');
+  const text = shareText({
+    number: puzzle.number,
+    folds: result.folds,
+    par: result.par,
+    streak: streak.current,
+    target: puzzle.target,
+    palette: puzzle.palette,
+  });
   try {
     const comment = await reddit
       .submitComment({ id: postId, text, runAs: 'USER' })

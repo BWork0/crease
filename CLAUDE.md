@@ -36,6 +36,9 @@ app uploaded and playtestable, not published).
   Used by client (play), server (generate + verify) and tests.
   Must have **no relative imports** (Node's test runner loads it directly).
 - `src/shared/api.ts`: request/response types.
+- `src/shared/share.ts`: share comment text (`shareText`, emoji squares per
+  palette color: explicit table `KNOWN`, add new palette colors there). Only
+  `import type` from `./fold` (Node's test runner loads it directly).
 - `src/server/index.ts`: Hono app; `/api/*` and `/internal/{menu,triggers,scheduler}`.
 - `src/server/routes/api.ts`: `GET /api/init`, `POST /api/submit`, `POST /api/share`.
 - `src/server/core/puzzle.ts`: puzzle cache. `post.ts`: daily post creation.
@@ -46,6 +49,7 @@ app uploaded and playtestable, not published).
 - `src/client/hooks/useCrease.ts`: game state, submit, share, peek, lastAction.
 - `src/client/index.css`: cutting-mat theme, fold/slide keyframes.
 - `tests/fold.test.ts`: engine and generator tests (imports `../src/shared/fold.ts`).
+  `tests/share.test.ts`: share text, emoji mapping, countdown helper.
 - `tools/preview/`: local preview harness (Vite config + `@devvit/web/client` mock).
 - `screenshots/`: latest UI screenshots (phone 390×844 @2x).
 
