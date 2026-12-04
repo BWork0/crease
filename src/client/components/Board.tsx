@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -39,7 +40,9 @@ type BoardProps = {
   idleHint?: string | undefined;
   /** The sheet matches the goal: pop it once and keep a yellow outline. */
   celebrate?: boolean;
-  onFold: (fold: Fold) => void;
+  /** Focus the sheet on mount (the previous fold was made with the keyboard). */
+  autoFocus?: boolean;
+  onFold: (fold: Fold, via: 'pointer' | 'keyboard') => void;
 };
 
 export const FOLD_MS = 420;
@@ -58,6 +61,14 @@ const ARROWS: Record<Side, string> = {
   right: '←',
   top: '↓',
   bottom: '↑',
+};
+
+/** Arrow keys as grid steps. */
+const ARROW_KEYS: Record<string, { dx: number; dy: number } | undefined> = {
+  ArrowLeft: { dx: -1, dy: 0 },
+  ArrowRight: { dx: 1, dy: 0 },
+  ArrowUp: { dx: 0, dy: -1 },
+  ArrowDown: { dx: 0, dy: 1 },
 };
 
 const sameCrease = (a: Crease | null, b: Crease | null) =>
@@ -80,6 +91,7 @@ export const Board = ({
   coach = false,
   idleHint,
   celebrate = false,
+  autoFocus = false,
   onFold,
 }: BoardProps) => {
   const [crease, setCrease] = useState<Crease | null>(null);
@@ -92,6 +104,12 @@ export const Board = ({
   /** A drag just ended: swallow the click the browser may send after it. */
   const swallowClick = useRef(false);
   const timer = useRef<number | null>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  /** The player is using the keyboard: show key hints instead of tap hints. */
+  const [keys, setKeys] = useState(autoFocus);
+  useEffect(() => {
+    if (autoFocus) sheetRef.current?.focus();
+  }, [autoFocus]);
   const width = sheet.w * cellSize;
   const height = sheet.h * cellSize;
 
@@ -115,11 +133,47 @@ export const Board = ({
     return best;
   };
 
-  const startFold = (fold: Fold) => {
+  const startFold = (fold: Fold, via: 'pointer' | 'keyboard' = 'pointer') => {
     buzz(8);
     setFolding(fold);
     setCrease(null);
-    timer.current = window.setTimeout(() => onFold(fold), FOLD_MS);
+    timer.current = window.setTimeout(() => onFold(fold, via), FOLD_MS);
+  };
+
+  /**
+   * Arrows pick a line (the first press takes the middle one, more presses
+   * move it); Shift+arrow folds over it in that direction; Esc unselects.
+   */
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled || peek || folding) return;
+    if (e.key === 'Escape') {
+      if (crease) {
+        e.preventDefault();
+        setCrease(null);
+      }
+      return;
+    }
+    const step = ARROW_KEYS[e.key];
+    if (!step) return;
+    e.preventDefault();
+    setKeys(true);
+    const vertical = step.dx !== 0;
+    const size = vertical ? sheet.w : sheet.h;
+    if (size < 2) return;
+    if (e.shiftKey) {
+      if (!crease || crease.vertical !== vertical) return;
+      const side: Side = vertical
+        ? step.dx > 0 ? 'left' : 'right'
+        : step.dy > 0 ? 'top' : 'bottom';
+      startFold({ side, line: crease.line }, 'keyboard');
+      return;
+    }
+    if (!crease || crease.vertical !== vertical) {
+      setCrease({ vertical, line: Math.floor(size / 2) });
+      return;
+    }
+    const line = Math.min(size - 1, Math.max(1, crease.line + (vertical ? step.dx : step.dy)));
+    setCrease({ vertical, line });
   };
 
   const cellsAt = (e: PointerEvent<HTMLDivElement>) => {
@@ -129,6 +183,7 @@ export const Board = ({
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     swallowClick.current = false;
+    setKeys(false);
     if (disabled || peek || folding || !e.isPrimary) return;
     const { x, y } = cellsAt(e);
     drag.current = { pointer: e.pointerId, x, y, moved: false };
@@ -313,6 +368,12 @@ export const Board = ({
     ? 'Viewing the back of the sheet'
     : folding
       ? 'Folding…'
+      : keys
+        ? crease
+          ? crease.vertical
+            ? 'Shift+→ or Shift+← folds a side over · Esc cancels'
+            : 'Shift+↓ or Shift+↑ folds a side over · Esc cancels'
+          : 'Arrow keys pick a line'
       : dragFold
         ? 'Let go to fold'
         : dragging
@@ -343,14 +404,17 @@ export const Board = ({
   return (
     <div className="flex flex-col items-center gap-5">
       <div
-        className="relative select-none touch-none cursor-pointer paper-shadow"
+        ref={sheetRef}
+        tabIndex={disabled ? -1 : 0}
+        className="relative select-none touch-none cursor-pointer paper-shadow focus-visible:outline-solid focus-visible:outline-4 focus-visible:outline-offset-6 focus-visible:outline-[#ffd166]"
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={endDrag}
         role="application"
-        aria-label="Paper sheet. Tap a crease, then a side to fold, or drag a side over."
+        aria-label={`Paper sheet, ${sheet.w} by ${sheet.h}. Tap a crease, then a side to fold, or drag a side over. Keyboard: arrow keys pick a line, Shift plus an arrow folds.`}
         style={sheetStyle}
       >
         {stays}
@@ -383,9 +447,15 @@ export const Board = ({
             ))}
           {crease0 &&
             (crease0.vertical ? (
-              <line x1={creasePx} x2={creasePx} y1={-8} y2={height + 8} stroke="#ffd166" strokeWidth={4} strokeLinecap="round" />
+              <g strokeLinecap="round">
+                <line x1={creasePx} x2={creasePx} y1={-8} y2={height + 8} stroke="rgba(0,0,0,0.55)" strokeWidth={7} />
+                <line x1={creasePx} x2={creasePx} y1={-8} y2={height + 8} stroke="#ffd166" strokeWidth={4} />
+              </g>
             ) : (
-              <line y1={creasePx} y2={creasePx} x1={-8} x2={width + 8} stroke="#ffd166" strokeWidth={4} strokeLinecap="round" />
+              <g strokeLinecap="round">
+                <line y1={creasePx} y2={creasePx} x1={-8} x2={width + 8} stroke="rgba(0,0,0,0.55)" strokeWidth={7} />
+                <line y1={creasePx} y2={creasePx} x1={-8} x2={width + 8} stroke="#ffd166" strokeWidth={4} />
+              </g>
             ))}
         </svg>
 

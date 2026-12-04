@@ -116,6 +116,12 @@ app uploaded and playtestable, not published).
   its dominant axis), the grabbed side lifts. Preview while dragging (yellow
   line, lifted half only); the click after a drag is swallowed. The sheet is
   `touch-none`, so drags on it don't scroll.
+- Board keyboard: focusable (`tabIndex`, outline via `focus-visible:outline-*`;
+  not `ring`, which `.paper-shadow`'s box-shadow overrides, and not
+  `outline-none`, whose Tailwind 4 variable kills later outlines). Arrows pick
+  and move a line (first press = middle), Shift+arrow folds that way (→ lifts
+  the left side), Esc unselects. `onFold(fold, via)`; after a keyboard fold the
+  remounted Board gets `autoFocus`.
 - Board taps: any tap selects the **nearest** crease (fixes taps at crossings).
   With a crease selected: a tap on a side's arrow (≤28 px from its center)
   **always folds** (arrows sit mid-side, often on another line); within 0.22

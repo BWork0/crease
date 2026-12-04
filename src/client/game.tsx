@@ -41,6 +41,8 @@ const boardCellSize = (columns: number) =>
 export const App = () => {
   const game = useCrease();
   const [cellSize] = useState(() => boardCellSize(6));
+  // Keyboard folds keep focus on the (remounted) board.
+  const [keyboardFolding, setKeyboardFolding] = useState(false);
   // First visit: hand hints until the first fold, then one tip about the goal.
   // Remembered once the player has folded, so later visits start clean.
   const [firstVisit] = useState(() => !wasCoached());
@@ -160,7 +162,11 @@ export const App = () => {
               }
               disabled={game.phase !== 'playing' || game.solved}
               celebrate={game.solved}
-              onFold={game.fold}
+              autoFocus={keyboardFolding}
+              onFold={(fold, via) => {
+                setKeyboardFolding(via === 'keyboard');
+                game.fold(fold);
+              }}
             />
           </div>
           {game.solved && (

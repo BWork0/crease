@@ -104,7 +104,10 @@ the official rules page before submitting.
       with a yellow outline, paper bits burst in the day's colors, "Matched in
       N folds ⛳ par!", then the result card after 1.4 s. Vibration on fold and
       match (Android). No sound (a puzzle in a feed shouldn't make noise).
-- [ ] Keyboard accessibility (the Board is a single tap surface now).
+- [x] Keyboard accessibility: Tab focuses the paper (yellow outline); arrows
+      pick and move a line; Shift+arrow folds that way; Esc unselects; focus
+      stays on the paper across folds; hints switch to keys. Selected crease
+      now has a dark edge (it vanished on yellow paper).
 - [ ] Community puzzles (UGC): "fold your own", post as a challenge, top-voted becomes a bonus puzzle. Stretch only.
 
 ### Submission day (Dec 7–8)
