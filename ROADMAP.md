@@ -80,9 +80,11 @@ the official rules page before submitting.
 - [x] **Result card.** Live "Next Crease in hh:mm:ss" countdown (to UTC
       midnight). The share comment shows the goal as emoji squares (no
       spoiler: the goal is public), the score vs par and the streak.
-- [ ] **Streak flair (Reddit-y).** TODO in `server/core/results.ts`: set user
-      flair at 3/7/30-day streaks (`reddit.setUserFlair`). Don't clobber
-      existing user flair without care.
+- [x] **Streak flair (Reddit-y).** "Crease 🔥3 / 🔥7 / 🔥30" user flair at
+      3/7/30-day streaks; a player's own (non-Crease) flair is never replaced.
+      The result card shows "New flair unlocked" or "N more days to 🔥7".
+      **Verify on Reddit on Dec 6** (first possible 3-day streak): flair shows
+      next to your name; logs say `flair: u/... -> Crease 🔥3`.
 - [ ] **Devvit Journeys (bonus).** Enable `permissions.journeys`, instrument
       start/fold/solve/share. Needs Reddit approval of the journey map, so
       request early.

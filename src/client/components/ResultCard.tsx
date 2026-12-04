@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FLAIR_TIERS, nextTier } from '../../shared/flair';
 import { msUntilNextDay } from '../../shared/fold';
 import type { Outcome } from '../hooks/useCrease';
 
@@ -19,7 +20,8 @@ export const ResultCard = ({
   onShare,
   onPractice,
 }: ResultCardProps) => {
-  const { result, streak, stats } = outcome;
+  const { result, streak, stats, newFlair } = outcome;
+  const next = nextTier(streak.current);
   const overPar = result.folds - result.par;
   const counts = Object.entries(stats.histogram)
     .map(([folds, count]) => ({ folds: Number(folds), count }))
@@ -51,9 +53,22 @@ export const ResultCard = ({
         ))}
       </div>
 
-      <p className="text-center text-sm text-gray-700 dark:text-gray-200">
-        🔥 {streak.current}-day streak · best {streak.best}
-      </p>
+      <div className="flex flex-col items-center gap-1.5 text-center text-sm text-gray-700 dark:text-gray-200">
+        <p>
+          🔥 {streak.current}-day streak · best {streak.best}
+        </p>
+        {newFlair ? (
+          <p className="flex items-center gap-1.5 font-medium">
+            New flair unlocked <FlairPill text={newFlair} />
+          </p>
+        ) : (
+          next && (
+            <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+              {next.daysLeft} more {next.daysLeft === 1 ? 'day' : 'days'} to <FlairPill text={next.tier.text} />
+            </p>
+          )
+        )}
+      </div>
 
       <div className="flex gap-2">
         {canShare && (
@@ -76,6 +91,22 @@ export const ResultCard = ({
       </div>
       <Countdown />
     </div>
+  );
+};
+
+/** Looks like the flair Reddit shows next to the player's name. */
+const FlairPill = ({ text }: { text: string }) => {
+  const tier = FLAIR_TIERS.find((t) => t.text === text);
+  return (
+    <span
+      className="rounded-full px-2 py-0.5 text-xs font-semibold border border-black/10"
+      style={{
+        background: tier?.backgroundColor ?? '#f4ead9',
+        color: tier?.textColor === 'light' ? '#fff' : '#1c1c1c',
+      }}
+    >
+      {text}
+    </span>
   );
 };
 

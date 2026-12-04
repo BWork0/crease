@@ -42,6 +42,8 @@ export type SubmitResponse = {
   result: PlayerResult;
   streak: Streak;
   stats: Stats;
+  /** Streak flair text set by this solve (a new tier), else null. */
+  newFlair: string | null;
 };
 
 export type ShareResponse = {

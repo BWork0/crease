@@ -84,7 +84,6 @@ const extendStreak = async (
     best: String(next.best),
     lastDay: dayKey,
   });
-  // TODO(day 4): award subreddit user flair at streak milestones (3, 7, 30).
   return next;
 };
 

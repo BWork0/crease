@@ -101,7 +101,12 @@ app uploaded and playtestable, not published).
 - Redis keys (all prefixed `crease:`): `puzzle:v2:{day}` (JSON cache),
   `posts:{subreddit}` (hash day→postId), `results:{day}` (hash user→result),
   `hist:{day}` (hash folds→count), `streak:{user}` (hash current/best/lastDay),
-  `shared:{day}` (hash user→commentId).
+  `shared:{day}` (hash user→commentId), `flair:{subreddit}` (hash
+  user→highest streak-flair tier handled).
+- Streak flair (`server/core/flair.ts`, tiers in `shared/flair.ts`): after a
+  solve that extends today's streak, `awardStreakFlair` sets "Crease 🔥3/7/30"
+  via `reddit.setUserFlair`, unless the player has other flair. Never throws;
+  `SubmitResponse.newFlair` tells the result card.
 
 ## Client behaviour
 

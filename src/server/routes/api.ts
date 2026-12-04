@@ -15,6 +15,7 @@ import {
   type Fold,
 } from '../../shared/fold';
 import { shareText } from '../../shared/share';
+import { awardStreakFlair } from '../core/flair';
 import { getPuzzle } from '../core/puzzle';
 import {
   claimShare,
@@ -102,14 +103,20 @@ api.post('/submit', async (c) => {
   if (solved === null) return fail(c, 400, 'Illegal fold');
   if (!solved) return fail(c, 400, 'That does not match the target');
 
+  const today = dayKeyOf(new Date());
   const outcome = await recordSolve({
     dayKey: postDay,
-    today: dayKeyOf(new Date()),
+    today,
     username,
     folds: folds.length,
     par: puzzle.par,
   });
-  return c.json<SubmitResponse>({ type: 'submit', ...outcome });
+  // Only a solve that extends today's streak can earn a new flair tier.
+  const newFlair =
+    outcome.streak.lastDay === today && postDay === today
+      ? await awardStreakFlair(username, outcome.streak.current)
+      : null;
+  return c.json<SubmitResponse>({ type: 'submit', ...outcome, newFlair });
 });
 
 api.post('/share', async (c) => {

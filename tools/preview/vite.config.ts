@@ -20,10 +20,12 @@ import {
   type Puzzle,
 } from '../../src/shared/fold.ts';
 import type { InitResponse, PlayerResult, SubmitResponse } from '../../src/shared/api.ts';
+import { tierFor } from '../../src/shared/flair.ts';
 
 const defaultDay = process.env.PREVIEW_DAY ?? dayKeyOf(new Date());
 const username = process.env.PREVIEW_LOGGED_OUT ? null : 'preview_user';
 const streak = { current: 4, best: 9, lastDay: defaultDay };
+let flairAwarded = false;
 
 /** In-memory state for one puzzle day: fake crowd plus this player's result. */
 type DayState = {
@@ -114,7 +116,17 @@ const mockApi = (): Plugin => ({
           day.result = { folds: valid.length, par: puzzle.par, solvedAt: Date.now() };
           day.histogram[day.result.folds] = (day.histogram[day.result.folds] ?? 0) + 1;
         }
-        const out: SubmitResponse = { type: 'submit', result: day.result, streak, stats: stats(day, day.result.folds) };
+        // Like the server: the mock streak (4 days) earns the 3-day flair once.
+        const tier = tierFor(streak.current);
+        const newFlair = tier && !flairAwarded ? tier.text : null;
+        flairAwarded = true;
+        const out: SubmitResponse = {
+          type: 'submit',
+          result: day.result,
+          streak,
+          stats: stats(day, day.result.folds),
+          newFlair,
+        };
         return send(res, 200, out);
       }
       if (req.url === '/api/share' && req.method === 'POST') {

@@ -46,7 +46,7 @@ export const useCrease = () => {
         setInit(data);
         setShared(data.shared);
         if (data.result && data.stats) {
-          setOutcome({ result: data.result, streak: data.streak, stats: data.stats });
+          setOutcome({ result: data.result, streak: data.streak, stats: data.stats, newFlair: null });
           setPhase('solved');
         } else {
           setPhase('playing');
@@ -81,7 +81,7 @@ export const useCrease = () => {
         });
         if (!res.ok) throw new Error(await readError(res));
         const data: SubmitResponse = await res.json();
-        setOutcome({ result: data.result, streak: data.streak, stats: data.stats });
+        setOutcome({ result: data.result, streak: data.streak, stats: data.stats, newFlair: data.newFlair });
       } catch (err) {
         // Still a solve on screen; just not saved (e.g. logged out).
         setError(err instanceof Error ? err.message : String(err));
