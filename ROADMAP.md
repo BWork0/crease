@@ -50,13 +50,15 @@ the official rules page before submitting.
 
 ### P0: verify on real Reddit (Dec 4)
 
-- [ ] Play a full solve on **mobile app and desktop**: animation, tap accuracy, sizing in the inline and expanded views.
-      Desktop done Dec 4 (Crease #4 solved at par); phone still to do.
+- [x] Play a full solve on **mobile app and desktop**: animation, tap accuracy, sizing in the inline and expanded views.
+      Verified Dec 4 on desktop (solved at par) and in the phone app.
 - [x] Confirm `/api/submit` saves (result card shows real stats) and **share
       posts a comment as the user**. Verified Dec 4. Needed
       `permissions.reddit.asUser: ["SUBMIT_COMMENT"]` in devvit.json; share
       falls back to an app comment naming the player if posting as the user fails.
-- [ ] Confirm the scheduler creates the next day's post at 00:01 UTC, with no duplicate posts.
+- [ ] Confirm the scheduler creates the next day's post at 00:01 UTC (01:01
+      Vienna), with no duplicate posts. Crease #4 was made from the mod menu,
+      so this is still unproven: check for Crease #5 on the morning of Dec 5.
 - [ ] Logged-out view: playable, and "Log in to save" shows.
 - [x] Check server logs (`devvit logs`) for errors. Only error was the share
       one above (fixed). Note: `devvit logs --since` showed no past lines, so
