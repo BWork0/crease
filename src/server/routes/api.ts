@@ -131,12 +131,16 @@ api.post('/share', async (c) => {
     streak.current > 1 ? `🔥 ${streak.current}-day streak` : '',
   ];
 
+  const text = lines.filter(Boolean).join('\n\n');
   try {
-    const comment = await reddit.submitComment({
-      id: postId,
-      text: lines.filter(Boolean).join('\n\n'),
-      runAs: 'USER',
-    });
+    const comment = await reddit
+      .submitComment({ id: postId, text, runAs: 'USER' })
+      .catch(async (error: unknown) => {
+        // Posting as the player can be unavailable (e.g. before app review);
+        // post as the app, naming the player, rather than failing the share.
+        console.warn(`Share as user failed, posting as app: ${String(error)}`);
+        return reddit.submitComment({ id: postId, text: `u/${username}: ${text}`, runAs: 'APP' });
+      });
     await confirmShare(dayKey, username, comment.id);
     return c.json<ShareResponse>({ type: 'share', commentId: comment.id });
   } catch (error) {

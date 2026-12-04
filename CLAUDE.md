@@ -85,8 +85,12 @@ app uploaded and playtestable, not published).
 - `/api/submit` validates folds (`parseFold`, max 20), **replays them
   server-side** and checks the target. Only the first solve per user/day counts
   (`hSetNX`). Only solving on the puzzle's own day extends the streak.
-- `/api/share` posts a comment **as the user** (`runAs: 'USER'`, needs
-  `permissions.reddit.scope: "user"`); one share per user/day.
+- `/api/share` posts a comment **as the user** (`runAs: 'USER'`). In 0.15.4
+  this needs **`permissions.reddit.asUser: ["SUBMIT_COMMENT"]`** in devvit.json
+  (`scope: "user"` alone fails with "UserActions plugin is not enabled",
+  despite the schema text). If posting as the user fails it posts as the app,
+  prefixed `u/name:`. One share per user/day. Restart `npm run dev` after
+  editing devvit.json.
 - Daily post: cron `1 0 * * *` (00:01 UTC) → `/internal/scheduler/daily-post`,
   plus `onAppInstall` trigger and the mod menu item "Crease: post today's
   puzzle". All go through `ensureDailyPost`, deduped with `hSetNX`.
