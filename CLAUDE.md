@@ -111,7 +111,12 @@ app uploaded and playtestable, not published).
 
 ## Client behaviour
 
-- Board: any tap selects the **nearest** crease (fixes taps at crossings).
+- Board drag: press and drag ≥ `DRAG_MIN_CELLS` (0.4); `foldFromDrag` (fold.ts)
+  maps it to a fold: crease = grid line nearest the drag's midpoint (along
+  its dominant axis), the grabbed side lifts. Preview while dragging (yellow
+  line, lifted half only); the click after a drag is swallowed. The sheet is
+  `touch-none`, so drags on it don't scroll.
+- Board taps: any tap selects the **nearest** crease (fixes taps at crossings).
   With a crease selected: a tap on a side's arrow (≤28 px from its center)
   **always folds** (arrows sit mid-side, often on another line); within 0.22
   cell of the selected line unselects; within 0.12 cell of a different line

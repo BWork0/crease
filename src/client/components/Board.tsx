@@ -4,9 +4,12 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
 } from 'react';
 import {
+  DRAG_MIN_CELLS,
+  foldFromDrag,
   isFlapIndex,
   isVertical,
   undersidePattern,
@@ -61,9 +64,11 @@ const sameCrease = (a: Crease | null, b: Crease | null) =>
   a !== null && b !== null && a.vertical === b.vertical && a.line === b.line;
 
 /**
- * Tap near a crease to select it (the nearest one wins, so crossings are not
- * ambiguous), then tap either side to lift that side over it. Remount (key)
- * after each fold so selection clears.
+ * Two ways to fold. Tap: tap near a crease to select it (the nearest one
+ * wins, so crossings are not ambiguous), then tap a side to lift it over.
+ * Drag: grab the paper and drag; the grabbed side folds over the crease
+ * halfway along the drag (`foldFromDrag`), previewed while dragging.
+ * Remount (key) after each fold so selection clears.
  */
 export const Board = ({
   sheet,
@@ -79,6 +84,13 @@ export const Board = ({
 }: BoardProps) => {
   const [crease, setCrease] = useState<Crease | null>(null);
   const [folding, setFolding] = useState<Fold | null>(null);
+  /** The fold the current drag would make, shown as a preview. */
+  const [dragFold, setDragFold] = useState<Fold | null>(null);
+  /** Set once a press moves far enough to be a drag (drives the hint). */
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ pointer: number; x: number; y: number; moved: boolean } | null>(null);
+  /** A drag just ended: swallow the click the browser may send after it. */
+  const swallowClick = useRef(false);
   const timer = useRef<number | null>(null);
   const width = sheet.w * cellSize;
   const height = sheet.h * cellSize;
@@ -110,7 +122,53 @@ export const Board = ({
     timer.current = window.setTimeout(() => onFold(fold), FOLD_MS);
   };
 
+  const cellsAt = (e: PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return { x: (e.clientX - rect.left) / cellSize, y: (e.clientY - rect.top) / cellSize };
+  };
+
+  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    swallowClick.current = false;
+    if (disabled || peek || folding || !e.isPrimary) return;
+    const { x, y } = cellsAt(e);
+    drag.current = { pointer: e.pointerId, x, y, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start || e.pointerId !== start.pointer) return;
+    const at = cellsAt(e);
+    if (!start.moved && Math.hypot(at.x - start.x, at.y - start.y) >= DRAG_MIN_CELLS) {
+      start.moved = true;
+      setDragging(true);
+    }
+    if (!start.moved) return;
+    const next = foldFromDrag(sheet, start, at);
+    setDragFold((prev) => (prev?.side === next?.side && prev?.line === next?.line ? prev : next));
+  };
+
+  const endDrag = () => {
+    drag.current = null;
+    setDragging(false);
+    setDragFold(null);
+  };
+
+  const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start || e.pointerId !== start.pointer) return;
+    const fold = start.moved ? foldFromDrag(sheet, start, cellsAt(e)) : null;
+    endDrag();
+    if (!start.moved) return; // a tap: onClick handles it
+    swallowClick.current = true;
+    if (fold) startFold(fold);
+  };
+
   const handleClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (swallowClick.current) {
+      swallowClick.current = false;
+      return;
+    }
     if (disabled || peek || folding) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - rect.left;
@@ -203,7 +261,8 @@ export const Board = ({
     );
   });
 
-  const crease0 = folding ? { vertical: isVertical(folding.side), line: folding.line } : crease;
+  const shown = folding ?? dragFold;
+  const crease0 = shown ? { vertical: isVertical(shown.side), line: shown.line } : crease;
   const creasePx = crease0 ? crease0.line * cellSize : 0;
   const flapOrigin = folding
     ? { left: '100% 50%', right: '0% 50%', top: '50% 100%', bottom: '50% 0%' }[folding.side]
@@ -217,9 +276,11 @@ export const Board = ({
       }[folding.side]
     : undefined;
 
-  // Side hints shown once a crease is selected.
-  const halves: { side: Side; box: CSSProperties }[] = crease
-    ? crease.vertical
+  // Side hints: both sides once a crease is selected, only the lifted side
+  // while a drag previews a fold.
+  const both: { side: Side; box: CSSProperties }[] =
+    crease0 && !folding
+      ? crease0.vertical
       ? [
           { side: 'left', box: { left: 0, top: 0, width: creasePx, height } },
           { side: 'right', box: { left: creasePx, top: 0, width: width - creasePx, height } },
@@ -228,7 +289,8 @@ export const Board = ({
           { side: 'top', box: { left: 0, top: 0, width, height: creasePx } },
           { side: 'bottom', box: { left: 0, top: creasePx, width, height: height - creasePx } },
         ]
-    : [];
+      : [];
+  const halves = dragFold ? both.filter((h) => h.side === dragFold.side) : both;
 
   const sheetStyle: CSSProperties & Record<'--dx' | '--dy', string> = {
     width,
@@ -251,13 +313,17 @@ export const Board = ({
     ? 'Viewing the back of the sheet'
     : folding
       ? 'Folding…'
-      : crease
+      : dragFold
+        ? 'Let go to fold'
+        : dragging
+          ? 'Drag across a line to fold'
+          : crease
         ? coach
           ? 'Now tap a side: it flips over the yellow line'
           : 'Tap a side to fold it over the line'
         : coach
           ? 'Tap a dashed line to pick a crease'
-          : (idleHint ?? 'Tap a crease line to start');
+          : (idleHint ?? 'Tap a crease line, or drag the paper over');
 
   // Coach mark: first the middle vertical crease, then the left/top half.
   // The fingertip always sits on a cell center (or on the crease itself),
@@ -277,10 +343,14 @@ export const Board = ({
   return (
     <div className="flex flex-col items-center gap-5">
       <div
-        className="relative select-none touch-manipulation cursor-pointer paper-shadow"
+        className="relative select-none touch-none cursor-pointer paper-shadow"
         onClick={handleClick}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={endDrag}
         role="application"
-        aria-label="Paper sheet. Tap a crease, then a side to fold."
+        aria-label="Paper sheet. Tap a crease, then a side to fold, or drag a side over."
         style={sheetStyle}
       >
         {stays}

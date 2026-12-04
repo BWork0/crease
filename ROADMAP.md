@@ -96,7 +96,10 @@ the official rules page before submitting.
 
 ### P2: if time allows (Dec 6–7)
 
-- [ ] Swipe-to-fold gesture (drag a side across the crease).
+- [x] Swipe-to-fold gesture: grab the paper and drag; the grabbed side
+      folds over the line halfway along the drag (like real paper), with a
+      live preview ("Let go to fold"). Tapping works as before. Checked with
+      mouse and real touch events in the preview; **try it on the phone app.**
 - [x] Haptics on fold; a small celebration on match: the matched sheet pops
       with a yellow outline, paper bits burst in the day's colors, "Matched in
       N folds ⛳ par!", then the result card after 1.4 s. Vibration on fold and

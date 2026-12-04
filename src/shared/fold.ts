@@ -212,6 +212,37 @@ export const minFolds = (
   return null;
 };
 
+/** A drag shorter than this (in cells) is a tap, not a fold. */
+export const DRAG_MIN_CELLS = 0.4;
+
+/**
+ * The fold a drag makes, like real paper: the grabbed point lands where it
+ * is released, so the crease is the grid line nearest the midpoint and the
+ * side holding the grabbed point is lifted. Coordinates are in cells from
+ * the sheet's top-left. Null for short drags, or when the nearest legal
+ * crease would not lift the grabbed point (e.g. a tiny drag at the edge).
+ */
+export const foldFromDrag = (
+  sheet: Pick<Sheet, 'w' | 'h'>,
+  from: { x: number; y: number },
+  to: { x: number; y: number }
+): Fold | null => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < DRAG_MIN_CELLS) return null;
+  const vertical = Math.abs(dx) >= Math.abs(dy);
+  const size = vertical ? sheet.w : sheet.h;
+  if (size < 2) return null;
+  const start = vertical ? from.x : from.y;
+  const delta = vertical ? dx : dy;
+  const line = Math.min(size - 1, Math.max(1, Math.round(start + delta / 2)));
+  // Dragging toward + lifts the side before the crease (left/top), and back.
+  const liftsLow = delta > 0;
+  if (liftsLow ? start >= line : start <= line) return null;
+  const side: Side = vertical ? (liftsLow ? 'left' : 'right') : liftsLow ? 'top' : 'bottom';
+  return { side, line };
+};
+
 /** Validate an untrusted fold (e.g. from a request body). */
 export const parseFold = (value: unknown): Fold | null => {
   if (typeof value !== 'object' || value === null) return null;

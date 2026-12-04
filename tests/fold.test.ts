@@ -4,6 +4,7 @@ import {
   addDays,
   applyFold,
   createSheet,
+  foldFromDrag,
   foldShift,
   foldsForDay,
   generatePuzzle,
@@ -217,3 +218,55 @@ describe('isReadableTarget', () => {
     assert.equal(isReadableTarget(pattern(2, 2, [0, 2, 3, 1])), true);
   });
 });
+
+describe('foldFromDrag', () => {
+  const six = { w: 6, h: 6 };
+  const at = (x: number, y: number) => ({ x, y });
+
+  it('drags the right edge to the middle: folds the right half over line 3', () => {
+    assert.deepEqual(foldFromDrag(six, at(5.9, 3), at(0.1, 3)), { side: 'right', line: 3 });
+  });
+
+  it('puts the crease halfway between grab and release', () => {
+    assert.deepEqual(foldFromDrag(six, at(0.5, 2), at(3.5, 2)), { side: 'left', line: 2 });
+    assert.deepEqual(foldFromDrag(six, at(0.5, 2), at(4.5, 2)), { side: 'left', line: 3 });
+  });
+
+  it('uses the dominant direction: vertical drags make horizontal creases', () => {
+    assert.deepEqual(foldFromDrag(six, at(2, 0.5), at(2.4, 4.5)), { side: 'top', line: 3 });
+    assert.deepEqual(foldFromDrag(six, at(2, 5.5), at(2.3, 3.5)), { side: 'bottom', line: 5 });
+  });
+
+  it('ignores short drags (they are taps)', () => {
+    assert.equal(foldFromDrag(six, at(2, 2), at(2.3, 2.1)), null);
+  });
+
+  it('clamps to a legal crease, and refuses one that would not lift the grabbed point', () => {
+    // Dragging far past the edge still folds at the last line.
+    assert.deepEqual(foldFromDrag(six, at(0.5, 1), at(14, 1)), { side: 'left', line: 5 });
+    // A short drag at the far edge: the nearest line (6) is clamped to 5,
+    // but the grabbed point (5.5) is not on the lifted left side.
+    assert.equal(foldFromDrag(six, at(5.5, 1), at(6.2, 1)), null);
+  });
+
+  it('cannot fold a sheet one cell wide sideways', () => {
+    assert.equal(foldFromDrag({ w: 1, h: 6 }, at(0.5, 1), at(0.5, 4)) !== null, true);
+    assert.equal(foldFromDrag({ w: 1, h: 6 }, at(0.2, 1), at(3, 1.2)), null);
+  });
+
+  it('always returns a legal fold that lifts the grabbed point', () => {
+    for (let i = 0; i < 2000; i++) {
+      const w = 2 + (i % 5);
+      const h = 2 + ((i * 7) % 5);
+      const from = at(((i * 37) % 100) / 100 * w, ((i * 53) % 100) / 100 * h);
+      const to = at(((i * 71) % 140) / 100 * w - 0.2 * w, ((i * 89) % 140) / 100 * h - 0.2 * h);
+      const fold = foldFromDrag({ w, h }, from, to);
+      if (!fold) continue;
+      const sheet = createSheet(w, h, Array(w * h).fill(1), Array(w * h).fill(0));
+      assert.ok(legalFolds(sheet).some((f) => f.side === fold.side && f.line === fold.line));
+      const c = fold.side === 'left' || fold.side === 'right' ? from.x : from.y;
+      assert.ok(isFlapIndex(fold, Math.floor(c)), `grabbed point lifts for ${JSON.stringify({ w, h, from, to, fold })}`);
+    }
+  });
+});
+
