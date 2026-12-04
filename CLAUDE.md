@@ -101,14 +101,17 @@ app uploaded and playtestable, not published).
 
 ## Client behaviour
 
-- Board: any tap selects the **nearest** crease (fixes taps at crossings);
-  with a crease selected, a tap within 0.22 cell of a line reselects/deselects,
-  elsewhere folds the tapped side. Selected crease = yellow line plus arrows on
+- Board: any tap selects the **nearest** crease (fixes taps at crossings).
+  With a crease selected: a tap on a side's arrow (≤28 px from its center)
+  **always folds** (arrows sit mid-side, often on another line); within 0.22
+  cell of the selected line unselects; within 0.12 cell of a different line
+  switches to it; anything else folds the tapped side. Selected crease = yellow line plus arrows on
   both halves. Fold = 420 ms 3D flip (`FOLD_MS`), then the Board remounts
   (`key={folds.length}`) and glides from `enterFrom` to center.
 - "Flip over" toggles the underside view (folding disabled while on).
 - First visit (no `crease:coached` in localStorage): `Board coach` shows a
-  pulsing hand on the middle crease, then on the left half; after folds 1 and
+  pulsing hand on the middle crease, then on a cell center beside it (never
+  near another line, or tapping the hand would switch lines); after folds 1 and
   2 `idleHint` points at the goal / paper-back swatch, which glow. The flag is
   set at the first fold. Hints never reveal the day's solution.
 - The goal ("Make this") uses `goalCellSize` (≤ ~100 px on its long side).

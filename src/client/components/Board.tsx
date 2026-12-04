@@ -37,8 +37,15 @@ type BoardProps = {
 };
 
 export const FOLD_MS = 420;
-/** Taps within this fraction of a cell from a crease pick the crease. */
+/** With a crease selected, taps this close (in cells) to it unselect it. */
 const PICK_RADIUS = 0.22;
+/**
+ * With a crease selected, taps this close to a *different* line switch to it.
+ * Small, so taps meant for a side (most of its area is near some line) fold.
+ */
+const SWITCH_RADIUS = 0.12;
+/** Side arrows: 44px circles; a tap within this many px of one always folds. */
+const ARROW_HIT_PX = 28;
 
 const ARROWS: Record<Side, string> = {
   left: '→',
@@ -110,13 +117,25 @@ export const Board = ({
       setCrease(near.crease); // any tap picks the closest crease
       return;
     }
-    if (near.dist <= PICK_RADIUS * cellSize) {
-      setCrease(sameCrease(near.crease, crease) ? null : near.crease);
+    const creaseAt = crease.line * cellSize;
+    const lifted: Side = crease.vertical
+      ? px < creaseAt ? 'left' : 'right'
+      : py < creaseAt ? 'top' : 'bottom';
+    // The arrow sits in the middle of its side, often right on another line.
+    const arrow = arrowCenter(lifted, creaseAt, width, height);
+    if (Math.hypot(px - arrow.x, py - arrow.y) <= ARROW_HIT_PX) {
+      startFold({ side: lifted, line: crease.line });
       return;
     }
-    const lifted: Side = crease.vertical
-      ? px < crease.line * cellSize ? 'left' : 'right'
-      : py < crease.line * cellSize ? 'top' : 'bottom';
+    const fromSelected = crease.vertical ? Math.abs(px - creaseAt) : Math.abs(py - creaseAt);
+    if (fromSelected <= PICK_RADIUS * cellSize) {
+      setCrease(null);
+      return;
+    }
+    if (near.dist <= SWITCH_RADIUS * cellSize && !sameCrease(near.crease, crease)) {
+      setCrease(near.crease);
+      return;
+    }
     startFold({ side: lifted, line: crease.line });
   };
 
@@ -227,14 +246,19 @@ export const Board = ({
           ? 'Tap a dashed line to pick a crease'
           : (idleHint ?? 'Tap a crease line to start');
 
-  // Coach mark: first the middle vertical crease, then the left half.
+  // Coach mark: first the middle vertical crease, then the left/top half.
+  // The fingertip always sits on a cell center (or on the crease itself),
+  // well outside PICK_RADIUS of every other line, so tapping it does what the
+  // hint says. Next to the crease, so it stays clear of the side's arrow.
+  const midX = (Math.floor(sheet.w / 2) + 0.5) * cellSize;
+  const midY = (Math.floor(sheet.h / 2) + 0.5) * cellSize;
   const coachAt =
     coach && !peek && !folding && !disabled
       ? crease
         ? crease.vertical
-          ? { x: (crease.line * cellSize) / 2, y: height / 2 + cellSize * 0.9 }
-          : { x: width / 2, y: (crease.line * cellSize) / 2 + cellSize * 0.9 }
-        : { x: Math.floor(sheet.w / 2) * cellSize, y: (Math.floor(sheet.h / 2) - 0.5) * cellSize }
+          ? { x: (crease.line - 0.5) * cellSize, y: midY }
+          : { x: midX, y: (crease.line - 0.5) * cellSize }
+        : { x: Math.floor(sheet.w / 2) * cellSize, y: midY - cellSize }
       : null;
 
   return (
@@ -333,7 +357,7 @@ export const Board = ({
 
 /** A pulsing ring with a pointing hand whose fingertip sits at (x, y). */
 const CoachHand = ({ x, y }: { x: number; y: number }) => (
-  <div className="absolute pointer-events-none z-20" style={{ left: x, top: y }} aria-hidden="true">
+  <div className="absolute pointer-events-none z-20" style={{ left: x, top: y }} aria-hidden="true" data-coach>
     <span className="absolute -left-4 -top-4 w-8 h-8 rounded-full border-4 border-[#ffd166] animate-ping" />
     <span className="absolute -left-2 -top-2 w-4 h-4 rounded-full bg-[#ffd166]" />
     <span
@@ -344,3 +368,17 @@ const CoachHand = ({ x, y }: { x: number; y: number }) => (
     </span>
   </div>
 );
+
+/** Center of a side's arrow: the middle of that side of the crease. */
+const arrowCenter = (side: Side, creaseAt: number, width: number, height: number) => {
+  switch (side) {
+    case 'left':
+      return { x: creaseAt / 2, y: height / 2 };
+    case 'right':
+      return { x: (creaseAt + width) / 2, y: height / 2 };
+    case 'top':
+      return { x: width / 2, y: creaseAt / 2 };
+    case 'bottom':
+      return { x: width / 2, y: (creaseAt + height) / 2 };
+  }
+};
