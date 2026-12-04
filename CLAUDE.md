@@ -134,11 +134,16 @@ app uploaded and playtestable, not published).
   (`key={folds.length}`) and glides from `enterFrom` to center.
 - "Flip over" toggles the underside view (folding disabled while on).
 - 3D view (`components/Sheet3D.tsx`, angles in `view3d.ts`): the Flat | 3D
-  switch (game header) swaps the Board for a CSS-3D stack: every layer is a
-  cell-sized square with `up`/`down` faces (`backface-visibility: hidden`),
-  `LAYER_GAP` px apart. The group pivots with `transformOrigin: 0 0` after a
-  centering translate (the default origin made it orbit a corner). Drag or
-  arrows turn it; `peek` adds 180° to rotateY. Viewing only; solved → flat.
+  switch (game header) swaps the Board for CSS 3D. `shared/layers.ts`
+  `layout3d(start, folds)` follows every starting square through the folds
+  (position, turned over, global level: a fold puts the flap above all, in
+  reverse). Flat neighbors (same level) form a panel at one height (longest
+  chain of panels below it); folded neighbors get a `Bend` (half tube of
+  strips) at their shared edge. `tests/layers.test.ts` checks it against the
+  engine on 3000 random folds. Squares have `up`/`down` faces
+  (`backface-visibility: hidden`); layer gap shrinks for tall stacks. The
+  group pivots with `transformOrigin: 0 0` after a centering translate. Drag
+  or arrows turn it; `peek` adds 180° to rotateY. Viewing only; solved → flat.
 - Solve celebration (`game.tsx`): when the sheet matches, the board stays for
   `CELEBRATE_MS` (1.4 s) with `Board celebrate` (pop + yellow outline) and
   `<Confetti>` before the result card; controls are disabled while saving.

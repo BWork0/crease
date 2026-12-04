@@ -209,7 +209,8 @@ export const App = () => {
             {threeD && !game.solved ? (
               <div className="flex flex-col items-center gap-5">
                 <Sheet3D
-                  sheet={game.sheet}
+                  start={puzzle.start}
+                  folds={game.folds}
                   palette={puzzle.palette}
                   cellSize={cellSize}
                   peek={game.peek}

@@ -118,6 +118,10 @@ the official rules page before submitting.
       squares, and it costs no bundle size or WebGL): drag or arrow keys to
       turn it, Flip over spins it, faces shade with the angle, "Reset view".
       Viewing only; folding stays flat. Possible next step: 3D fold animation.
+      Fixed after phone feedback: layers floated apart and the inside of a
+      fold showed through the gap; now flat parts stay in one plane and every
+      folded edge is a closed, rounded bend (`shared/layers.ts`, tested
+      against the engine).
 - [ ] Community puzzles (UGC): "fold your own", post as a challenge, top-voted becomes a bonus puzzle. Stretch only.
 
 ### Submission day (Dec 7–8)
