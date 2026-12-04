@@ -75,7 +75,8 @@ the official rules page before submitting.
       side; after fold 1 the hint says "Now match Make this ↗ · par N" and the
       goal glows; after fold 2 "Folded parts show the paper's back ↖" and the
       back swatch glows. Goal picture is ~2× bigger. Remembered in
-      localStorage (best effort; still to confirm it persists inside Reddit).
+      localStorage; confirmed it persists inside Reddit (Dec 4). Arrow taps
+      always fold (they used to land on a line and reselect).
 - [ ] **Result card.** Countdown to the next puzzle (fills the empty space);
       an emoji/visual summary in the share comment.
 - [ ] **Streak flair (Reddit-y).** TODO in `server/core/results.ts`: set user
