@@ -3,12 +3,14 @@ import './index.css';
 import { StrictMode, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showToast } from '@devvit/web/client';
-import { foldShift, isVertical, replay, undersidePattern, type Fold } from '../shared/fold';
+import { replay, undersidePattern, type Fold } from '../shared/fold';
 import { Board, type Offset } from './components/Board';
 import { PatternView } from './components/PatternView';
 import { Confetti } from './components/Confetti';
 import { ResultCard } from './components/ResultCard';
+import { Tutorial } from './components/Tutorial';
 import { buzz } from './haptics';
+import { landingOffset } from './landing';
 import { useCrease } from './hooks/useCrease';
 
 /** The goal picture's cells: big enough to read, at most ~100px on its long side. */
@@ -18,18 +20,21 @@ const goalCellSize = (w: number, h: number) =>
 /** How long the matched sheet stays on screen before the result card. */
 const CELEBRATE_MS = 1400;
 
+/** Set once the player has folded (no more first-visit hand hints). */
 const COACH_KEY = 'crease:coached';
+/** Set once the tutorial was finished or skipped (no more welcome box). */
+const TUTORIAL_KEY = 'crease:tutorial';
 /** Best effort: storage can be blocked inside the post's iframe. */
-const wasCoached = (): boolean => {
+const readFlag = (key: string): boolean => {
   try {
-    return window.localStorage.getItem(COACH_KEY) === '1';
+    return window.localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
 };
-const markCoached = () => {
+const setFlag = (key: string) => {
   try {
-    window.localStorage.setItem(COACH_KEY, '1');
+    window.localStorage.setItem(key, '1');
   } catch {
     // Not saved; the hints show again next visit.
   }
@@ -45,11 +50,24 @@ export const App = () => {
   const [keyboardFolding, setKeyboardFolding] = useState(false);
   // First visit: hand hints until the first fold, then one tip about the goal.
   // Remembered once the player has folded, so later visits start clean.
-  const [firstVisit] = useState(() => !wasCoached());
+  const [firstVisit, setFirstVisit] = useState(() => !readFlag(COACH_KEY));
   const foldCount = game.folds.length;
   useEffect(() => {
-    if (firstVisit && foldCount > 0) markCoached();
+    if (firstVisit && foldCount > 0) setFlag(COACH_KEY);
   }, [firstVisit, foldCount]);
+  // Brand-new players get a welcome box offering the tutorial.
+  const [welcome, setWelcome] = useState(() => !readFlag(COACH_KEY) && !readFlag(TUTORIAL_KEY));
+  const [tutorial, setTutorial] = useState(false);
+  const closeTutorial = (finished: boolean) => {
+    setTutorial(false);
+    setWelcome(false);
+    setFlag(TUTORIAL_KEY);
+    if (finished) {
+      // They have folded now: no hand hints on the real sheet.
+      setFlag(COACH_KEY);
+      setFirstVisit(false);
+    }
+  };
   const coach = firstVisit && !game.solved && game.phase === 'playing';
   // One-line tips after the first two folds, each pointing at the header.
   const tip = coach && foldCount === 1 ? 'goal' : coach && foldCount === 2 ? 'back' : null;
@@ -75,11 +93,7 @@ export const App = () => {
     const last = game.folds[game.folds.length - 1];
     if (game.lastAction !== 'fold' || !last || !game.init || !game.sheet) return null;
     const before = replay(game.init.puzzle.start, game.folds.slice(0, -1));
-    const shift = foldShift(before, last);
-    if (isVertical(last.side)) {
-      return { dx: (shift + (game.sheet.w - before.w) / 2) * cellSize, dy: 0 };
-    }
-    return { dx: 0, dy: (shift + (game.sheet.h - before.h) / 2) * cellSize };
+    return landingOffset(before, last, game.sheet, cellSize);
   }, [game.folds, game.lastAction, game.init, game.sheet, cellSize]);
 
   // The back as "Flip over" shows it, for the header swatch.
@@ -91,6 +105,8 @@ export const App = () => {
   if (game.phase === 'error' || !game.init || !game.sheet) {
     return <Screen><p className="text-red-200 m-auto">{game.error ?? 'Something went wrong'}</p></Screen>;
   }
+
+  if (tutorial) return <Tutorial cellSize={cellSize} onClose={closeTutorial} />;
 
   const { puzzle, username } = game.init;
   const share = async () => {
@@ -106,7 +122,18 @@ export const App = () => {
     <Screen>
       <header className="w-full max-w-sm flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white">Crease #{puzzle.number}</h1>
+          <h1 className="text-xl font-bold text-white flex items-center gap-2">
+            Crease #{puzzle.number}
+            <button
+              type="button"
+              onClick={() => setTutorial(true)}
+              className="size-6 rounded-full border border-white/45 text-sm font-medium text-white/80 hover:bg-white/10 cursor-pointer"
+              aria-label="How to play"
+              title="How to play"
+            >
+              ?
+            </button>
+          </h1>
           <p className="text-sm text-white/75">
             {game.phase === 'solved' ? `Par ${puzzle.par}` : `${game.folds.length} / par ${puzzle.par} folds`}
             {!game.init.isToday && ' · archive'}
@@ -185,9 +212,59 @@ export const App = () => {
           </div>
         </>
       )}
+      {welcome && game.phase === 'playing' && !game.solved && foldCount === 0 && (
+        <Welcome
+          onStart={() => {
+            setWelcome(false);
+            setTutorial(true);
+          }}
+          onSkip={() => {
+            setWelcome(false);
+            setFlag(TUTORIAL_KEY);
+          }}
+        />
+      )}
     </Screen>
   );
 };
+
+/** First visit: offer the tutorial before the real sheet. */
+const Welcome = ({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) => (
+  <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-6">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-title"
+      className="w-full max-w-xs rounded-2xl bg-white dark:bg-gray-800 p-5 shadow-lg flex flex-col gap-3 text-center"
+    >
+      <p className="text-4xl" aria-hidden="true">
+        👋
+      </p>
+      <h2 id="welcome-title" className="text-xl font-bold text-gray-900 dark:text-white">
+        First time folding?
+      </h2>
+      <p className="text-sm text-gray-600 dark:text-gray-300">
+        Crease is a daily paper-folding puzzle: fold the sheet until it looks like the small picture. A one-minute
+        practice round shows you how.
+      </p>
+      <button
+        type="button"
+        autoFocus
+        onClick={onStart}
+        className="rounded-full bg-[#d93900] text-white py-2 font-medium cursor-pointer"
+      >
+        Show me how
+      </button>
+      <button
+        type="button"
+        onClick={onSkip}
+        className="rounded-full border border-gray-300 dark:border-gray-600 py-2 text-gray-700 dark:text-gray-200 cursor-pointer"
+      >
+        Skip, I’ll figure it out
+      </button>
+    </div>
+  </div>
+);
 
 const Screen = ({ children }: { children: ReactNode }) => (
   <div className="mat flex flex-col items-center gap-4 min-h-screen p-4">{children}</div>

@@ -77,6 +77,11 @@ the official rules page before submitting.
       back swatch glows. Goal picture is ~2× bigger. Remembered in
       localStorage; confirmed it persists inside Reddit (Dec 4). Arrow taps
       always fold (they used to land on a line and reselect).
+- [x] **Tutorial (UX, Dec 4).** First visit: "First time folding?" box →
+      6-step practice round on a 4×4 sheet (front, Flip over to see the back,
+      a guided fold, "the folded part shows its back", match a goal, par).
+      Wrong folds say "Tap Undo". "?" next to the title replays it. Skipping
+      keeps the hand hints above. Sheet checked by tests (`shared/tutorial.ts`).
 - [x] **Result card.** Live "Next Crease in hh:mm:ss" countdown (to UTC
       midnight). The share comment shows the goal as emoji squares (no
       spoiler: the goal is public), the score vs par and the streak.

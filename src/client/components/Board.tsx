@@ -34,8 +34,11 @@ type BoardProps = {
   peek: boolean;
   /** Pixel offset to glide in from (where the paper landed after the last fold). */
   enterFrom: Offset | null;
-  /** First visit: show a pointing hand on where to tap next. */
-  coach?: boolean;
+  /**
+   * Show a pointing hand on where to tap next: `true` for the middle line and
+   * then a side of whatever line is picked; a fold to guide exactly that one.
+   */
+  coach?: boolean | Fold;
   /** Replaces the hint shown while nothing is selected (first-visit tips). */
   idleHint?: string | undefined;
   /** The sheet matches the goal: pop it once and keep a yellow outline. */
@@ -362,6 +365,38 @@ export const Board = ({
     '--dy': `${enterFrom?.dy ?? 0}px`,
   };
 
+  // Coach mark: first the crease, then the side to lift. `true` means the
+  // middle vertical crease, then the left/top side of whichever is picked.
+  // The fingertip always sits on a cell center (or on the crease itself),
+  // well outside PICK_RADIUS of every other line, so tapping it does what the
+  // hint says.
+  const coachFold: Fold | null =
+    coach === true
+      ? crease
+        ? { side: crease.vertical ? 'left' : 'top', line: crease.line }
+        : { side: 'left', line: Math.floor(sheet.w / 2) }
+      : coach === false
+        ? null
+        : coach;
+  const midX = (Math.floor(sheet.w / 2) + 0.5) * cellSize;
+  const midY = (Math.floor(sheet.h / 2) + 0.5) * cellSize;
+  const coachVertical = coachFold ? isVertical(coachFold.side) : false;
+  const onCoachLine =
+    coachFold !== null && crease !== null && crease.vertical === coachVertical && crease.line === coachFold.line;
+  const coachAt =
+    coachFold && !peek && !folding && !disabled
+      ? onCoachLine
+        ? {
+            left: { x: (coachFold.line - 0.5) * cellSize, y: midY },
+            right: { x: (coachFold.line + 0.5) * cellSize, y: midY },
+            top: { x: midX, y: (coachFold.line - 0.5) * cellSize },
+            bottom: { x: midX, y: (coachFold.line + 0.5) * cellSize },
+          }[coachFold.side]
+        : coachVertical
+          ? { x: coachFold.line * cellSize, y: midY - cellSize }
+          : { x: midX - cellSize, y: coachFold.line * cellSize }
+      : null;
+
   const hint = celebrate
     ? ''
     : peek
@@ -379,27 +414,15 @@ export const Board = ({
         : dragging
           ? 'Drag across a line to fold'
           : crease
-        ? coach
-          ? 'Now tap a side: it flips over the yellow line'
-          : 'Tap a side to fold it over the line'
-        : coach
-          ? 'Tap a dashed line to pick a crease'
-          : (idleHint ?? 'Tap a crease line, or drag the paper over');
+        ? coach === false
+          ? 'Tap a side to fold it over the line'
+          : onCoachLine || coach === true
+            ? 'Now tap where the hand points: that side flips over'
+            : 'Tap the line the hand points at'
+        : coach === false
+          ? (idleHint ?? 'Tap a crease line, or drag the paper over')
+          : 'Tap the dashed line under the hand';
 
-  // Coach mark: first the middle vertical crease, then the left/top half.
-  // The fingertip always sits on a cell center (or on the crease itself),
-  // well outside PICK_RADIUS of every other line, so tapping it does what the
-  // hint says. Next to the crease, so it stays clear of the side's arrow.
-  const midX = (Math.floor(sheet.w / 2) + 0.5) * cellSize;
-  const midY = (Math.floor(sheet.h / 2) + 0.5) * cellSize;
-  const coachAt =
-    coach && !peek && !folding && !disabled
-      ? crease
-        ? crease.vertical
-          ? { x: (crease.line - 0.5) * cellSize, y: midY }
-          : { x: midX, y: (crease.line - 0.5) * cellSize }
-        : { x: Math.floor(sheet.w / 2) * cellSize, y: midY - cellSize }
-      : null;
 
   return (
     <div className="flex flex-col items-center gap-5">

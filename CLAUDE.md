@@ -47,6 +47,8 @@ app uploaded and playtestable, not published).
   par, streak nudge, players today (`InitResponse.players`). `game.tsx`: expanded view.
 - `src/client/components/Board.tsx`: interaction + fold animation.
   `PatternView.tsx`: static grid. `ResultCard.tsx`: post-solve card.
+- `src/client/components/Tutorial.tsx`: first-visit practice round.
+  `src/client/landing.ts`: `landingOffset` (where a folded sheet glides in from).
 - `src/client/hooks/useCrease.ts`: game state, submit, share, peek, lastAction.
 - `src/client/index.css`: cutting-mat theme, fold/slide keyframes.
 - `tests/fold.test.ts`: engine and generator tests (imports `../src/shared/fold.ts`).
@@ -134,6 +136,15 @@ app uploaded and playtestable, not published).
   `CELEBRATE_MS` (1.4 s) with `Board celebrate` (pop + yellow outline) and
   `<Confetti>` before the result card; controls are disabled while saving.
   `haptics.ts` `buzz()` vibrates on fold and match where supported.
+- Tutorial (`components/Tutorial.tsx`, sheet in `shared/tutorial.ts`): a
+  welcome box (`Welcome` in game.tsx) offers it when neither `crease:coached`
+  nor `crease:tutorial` is set; the "?" next to the title replays it. Steps:
+  front → Flip over → back → guided fold → "flap shows its back" → match the
+  goal → par. Off-track folds disable the board until Undo. Finishing sets
+  both flags; skipping sets only `crease:tutorial`. `Board coach` takes `true`
+  (middle line) or a `Fold` (point at that line, then its lifted side).
+  Browser tests must set `crease:tutorial` (or `crease:coached`) or the
+  welcome box covers the board.
 - First visit (no `crease:coached` in localStorage): `Board coach` shows a
   pulsing hand on the middle crease, then on a cell center beside it (never
   near another line, or tapping the hand would switch lines); after folds 1 and
