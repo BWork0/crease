@@ -42,6 +42,20 @@
   }
 }
 
+/* First-visit hand: a small tap toward its fingertip. */
+@keyframes coach-tap {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Draws the eye to the goal pattern after the first fold. */
+@keyframes goal-glow {
+  50% {
+    box-shadow: 0 0 0 4px #ffd166;
+  }
+}
+
 @keyframes pulse-arrow {
   50% {
     opacity: 0.55;

@@ -107,6 +107,11 @@ app uploaded and playtestable, not published).
   both halves. Fold = 420 ms 3D flip (`FOLD_MS`), then the Board remounts
   (`key={folds.length}`) and glides from `enterFrom` to center.
 - "Flip over" toggles the underside view (folding disabled while on).
+- First visit (no `crease:coached` in localStorage): `Board coach` shows a
+  pulsing hand on the middle crease, then on the left half; after folds 1 and
+  2 `idleHint` points at the goal / paper-back swatch, which glow. The flag is
+  set at the first fold. Hints never reveal the day's solution.
+- The goal ("Make this") uses `goalCellSize` (≤ ~100 px on its long side).
 - Theme: dark green cutting mat (`.mat`) in both light and dark mode, so the
   cream paper always has contrast.
 

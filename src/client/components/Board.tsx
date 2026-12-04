@@ -29,6 +29,10 @@ type BoardProps = {
   peek: boolean;
   /** Pixel offset to glide in from (where the paper landed after the last fold). */
   enterFrom: Offset | null;
+  /** First visit: show a pointing hand on where to tap next. */
+  coach?: boolean;
+  /** Replaces the hint shown while nothing is selected (first-visit tips). */
+  idleHint?: string | undefined;
   onFold: (fold: Fold) => void;
 };
 
@@ -58,6 +62,8 @@ export const Board = ({
   disabled,
   peek,
   enterFrom,
+  coach = false,
+  idleHint,
   onFold,
 }: BoardProps) => {
   const [crease, setCrease] = useState<Crease | null>(null);
@@ -214,8 +220,22 @@ export const Board = ({
     : folding
       ? 'Folding…'
       : crease
-        ? 'Tap a side to fold it over the line'
-        : 'Tap a crease line to start';
+        ? coach
+          ? 'Now tap a side: it flips over the yellow line'
+          : 'Tap a side to fold it over the line'
+        : coach
+          ? 'Tap a dashed line to pick a crease'
+          : (idleHint ?? 'Tap a crease line to start');
+
+  // Coach mark: first the middle vertical crease, then the left half.
+  const coachAt =
+    coach && !peek && !folding && !disabled
+      ? crease
+        ? crease.vertical
+          ? { x: (crease.line * cellSize) / 2, y: height / 2 + cellSize * 0.9 }
+          : { x: width / 2, y: (crease.line * cellSize) / 2 + cellSize * 0.9 }
+        : { x: Math.floor(sheet.w / 2) * cellSize, y: (Math.floor(sheet.h / 2) - 0.5) * cellSize }
+      : null;
 
   return (
     <div className="flex flex-col items-center gap-5">
@@ -277,6 +297,8 @@ export const Board = ({
           </div>
         ))}
 
+        {coachAt && <CoachHand x={coachAt.x} y={coachAt.y} />}
+
         {folding && flapBox && (
           <div
             className="absolute z-10"
@@ -308,3 +330,17 @@ export const Board = ({
     </div>
   );
 };
+
+/** A pulsing ring with a pointing hand whose fingertip sits at (x, y). */
+const CoachHand = ({ x, y }: { x: number; y: number }) => (
+  <div className="absolute pointer-events-none z-20" style={{ left: x, top: y }} aria-hidden="true">
+    <span className="absolute -left-4 -top-4 w-8 h-8 rounded-full border-4 border-[#ffd166] animate-ping" />
+    <span className="absolute -left-2 -top-2 w-4 h-4 rounded-full bg-[#ffd166]" />
+    <span
+      className="absolute text-4xl leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.6)]"
+      style={{ left: -14, top: 6, animation: 'coach-tap 1.2s ease-in-out infinite' }}
+    >
+      👆
+    </span>
+  </div>
+);

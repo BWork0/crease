@@ -1,6 +1,6 @@
 import './index.css';
 
-import { StrictMode, useMemo, useState, type ReactNode } from 'react';
+import { StrictMode, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showToast } from '@devvit/web/client';
 import { foldShift, isVertical, replay, undersidePattern } from '../shared/fold';
@@ -9,12 +9,44 @@ import { PatternView } from './components/PatternView';
 import { ResultCard } from './components/ResultCard';
 import { useCrease } from './hooks/useCrease';
 
+/** The goal picture's cells: big enough to read, at most ~100px on its long side. */
+const goalCellSize = (w: number, h: number) =>
+  Math.max(12, Math.min(22, Math.floor(100 / Math.max(w, h))));
+
+const COACH_KEY = 'crease:coached';
+/** Best effort: storage can be blocked inside the post's iframe. */
+const wasCoached = (): boolean => {
+  try {
+    return window.localStorage.getItem(COACH_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const markCoached = () => {
+  try {
+    window.localStorage.setItem(COACH_KEY, '1');
+  } catch {
+    // Not saved; the hints show again next visit.
+  }
+};
+
 const boardCellSize = (columns: number) =>
   Math.max(28, Math.min(56, Math.floor((Math.min(window.innerWidth, 440) - 48) / columns)));
 
 export const App = () => {
   const game = useCrease();
   const [cellSize] = useState(() => boardCellSize(6));
+  // First visit: hand hints until the first fold, then one tip about the goal.
+  // Remembered once the player has folded, so later visits start clean.
+  const [firstVisit] = useState(() => !wasCoached());
+  const foldCount = game.folds.length;
+  useEffect(() => {
+    if (firstVisit && foldCount > 0) markCoached();
+  }, [firstVisit, foldCount]);
+  const coach = firstVisit && !game.solved && game.phase === 'playing';
+  // One-line tips after the first two folds, each pointing at the header.
+  const tip = coach && foldCount === 1 ? 'goal' : coach && foldCount === 2 ? 'back' : null;
+  const glow = { animation: 'goal-glow 1.2s ease-in-out 3' };
 
   // After a fold, start the new sheet where the paper physically landed.
   const enterFrom = useMemo((): Offset | null => {
@@ -59,12 +91,22 @@ export const App = () => {
           </p>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
             Paper back
-            {back && <PatternView pattern={back} palette={puzzle.palette} cellSize={3} gridLines={false} />}
+            {back && (
+              <span className="rounded-sm" style={tip === 'back' ? glow : undefined}>
+                <PatternView pattern={back} palette={puzzle.palette} cellSize={3} gridLines={false} />
+              </span>
+            )}
           </p>
         </div>
         <div className="flex flex-col items-center gap-1">
           <span className="text-[11px] uppercase tracking-wider text-white/75">Make this</span>
-          <PatternView pattern={puzzle.target} palette={puzzle.palette} cellSize={14} />
+          <div className="rounded-sm" style={tip === 'goal' ? glow : undefined}>
+            <PatternView
+              pattern={puzzle.target}
+              palette={puzzle.palette}
+              cellSize={goalCellSize(puzzle.target.w, puzzle.target.h)}
+            />
+          </div>
         </div>
       </header>
 
@@ -87,6 +129,14 @@ export const App = () => {
               cellSize={cellSize}
               peek={game.peek}
               enterFrom={enterFrom}
+              coach={coach && foldCount === 0}
+              idleHint={
+                tip === 'goal'
+                  ? `Now match “Make this” ↗\uFE0E · par ${puzzle.par}`
+                  : tip === 'back'
+                    ? 'Folded parts show the paper’s back ↖\uFE0E'
+                    : undefined
+              }
               disabled={game.phase !== 'playing' || game.solved}
               onFold={game.fold}
             />

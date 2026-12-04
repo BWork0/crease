@@ -71,8 +71,11 @@ the official rules page before submitting.
       the paper visible). Over 12 weeks: 0 targets ≥80% one color (was 39/84);
       random play hits the target ~30/10k on Mon/Tue, ~4 Wed/Thu, ~5 Fri/Sat,
       ~1 Sun. Cache prefix bumped to `puzzle:v2:`.
-- [ ] **Onboarding (UX).** A first-visit 1-fold tutorial or ghost-hand hint;
-      explain par and the paper back without text walls.
+- [x] **Onboarding (UX).** First visit: a pulsing 👆 on a crease, then on a
+      side; after fold 1 the hint says "Now match Make this ↗ · par N" and the
+      goal glows; after fold 2 "Folded parts show the paper's back ↖" and the
+      back swatch glows. Goal picture is ~2× bigger. Remembered in
+      localStorage (best effort; still to confirm it persists inside Reddit).
 - [ ] **Result card.** Countdown to the next puzzle (fills the empty space);
       an emoji/visual summary in the share comment.
 - [ ] **Streak flair (Reddit-y).** TODO in `server/core/results.ts`: set user
