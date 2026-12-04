@@ -8,9 +8,11 @@ import { Board, type Offset } from './components/Board';
 import { PatternView } from './components/PatternView';
 import { Confetti } from './components/Confetti';
 import { ResultCard } from './components/ResultCard';
+import { Sheet3D } from './components/Sheet3D';
 import { Tutorial } from './components/Tutorial';
 import { buzz } from './haptics';
 import { landingOffset } from './landing';
+import { DEFAULT_VIEW, type View3D } from './view3d';
 import { useCrease } from './hooks/useCrease';
 
 /** The goal picture's cells: big enough to read, at most ~100px on its long side. */
@@ -80,6 +82,9 @@ export const App = () => {
   const celebrating = game.solved && celebratedFolds !== game.folds;
   // Saving or saved: the controls would do nothing, so show them disabled.
   const locked = game.phase !== 'playing';
+  // 3D view: look at the folded stack from any side. Folding stays flat.
+  const [threeD, setThreeD] = useState(false);
+  const [view3d, setView3d] = useState<View3D>(DEFAULT_VIEW);
   useEffect(() => {
     if (!game.solved) return;
     buzz([15, 40, 25]);
@@ -138,14 +143,43 @@ export const App = () => {
             {game.phase === 'solved' ? `Par ${puzzle.par}` : `${game.folds.length} / par ${puzzle.par} folds`}
             {!game.init.isToday && ' · archive'}
           </p>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
+          <div className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
             Paper back
             {back && (
               <span className="rounded-sm" style={tip === 'back' ? glow : undefined}>
                 <PatternView pattern={back} palette={puzzle.palette} cellSize={3} gridLines={false} />
               </span>
             )}
-          </p>
+          </div>
+          <div className={`mt-2 flex items-center gap-2 ${game.solved ? 'invisible' : ''}`}>
+            <div className="flex rounded-full border border-white/45 p-0.5 text-xs" role="group" aria-label="View">
+              {[false, true].map((is3d) => {
+                const on = is3d === threeD;
+                return (
+                  <button
+                    key={is3d ? '3d' : 'flat'}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setThreeD(is3d)}
+                    className={`rounded-full px-2.5 py-0.5 cursor-pointer ${
+                      on ? 'bg-white text-[#23423a] font-semibold' : 'text-white/85'
+                    }`}
+                  >
+                    {is3d ? '3D' : 'Flat'}
+                  </button>
+                );
+              })}
+            </div>
+            {threeD && (
+              <button
+                type="button"
+                onClick={() => setView3d(DEFAULT_VIEW)}
+                className="text-xs text-white/70 underline underline-offset-2 cursor-pointer"
+              >
+                Reset view
+              </button>
+            )}
+          </div>
         </div>
         <div className="flex flex-col items-center gap-1">
           <span className="text-[11px] uppercase tracking-wider text-white/75">Make this</span>
@@ -172,6 +206,21 @@ export const App = () => {
         <>
           <div className="relative flex-1 flex items-center justify-center min-h-[340px]">
             {celebrating && <Confetti colors={[...puzzle.palette, '#ffd166']} />}
+            {threeD && !game.solved ? (
+              <div className="flex flex-col items-center gap-5">
+                <Sheet3D
+                  sheet={game.sheet}
+                  palette={puzzle.palette}
+                  cellSize={cellSize}
+                  peek={game.peek}
+                  view={view3d}
+                  onViewChange={setView3d}
+                />
+                <p className="text-sm text-white/85 h-5" aria-live="polite">
+                  Drag to turn it · switch to Flat to fold
+                </p>
+              </div>
+            ) : (
             <Board
               key={game.folds.length}
               sheet={game.sheet}
@@ -195,6 +244,7 @@ export const App = () => {
                 game.fold(fold);
               }}
             />
+            )}
           </div>
           {game.solved && (
             <p className="text-lg font-bold text-[#ffd166]" role="status">

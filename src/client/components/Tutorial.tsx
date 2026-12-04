@@ -146,7 +146,7 @@ export const Tutorial = ({
         <div>
           <h1 className="text-xl font-bold text-white">How to play</h1>
           <p className="text-sm text-white/75">Practice sheet · not scored</p>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
+          <div className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
             Paper back
             <span
               className="rounded-sm"
@@ -159,7 +159,7 @@ export const Tutorial = ({
                 gridLines={false}
               />
             </span>
-          </p>
+          </div>
         </div>
         <div
           className={`flex flex-col items-center gap-1 ${stage === 'goal' || stage === 'done' ? '' : 'invisible'}`}

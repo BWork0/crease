@@ -113,6 +113,11 @@ the official rules page before submitting.
       pick and move a line; Shift+arrow folds that way; Esc unselects; focus
       stays on the paper across folds; hints switch to keys. Selected crease
       now has a dark edge (it vanished on yellow paper).
+- [x] 3D view (Dec 4): a Flat | 3D switch under "Paper back". In 3D the
+      stack is shown with plain CSS 3D (no three.js: the sheet is always 36
+      squares, and it costs no bundle size or WebGL): drag or arrow keys to
+      turn it, Flip over spins it, faces shade with the angle, "Reset view".
+      Viewing only; folding stays flat. Possible next step: 3D fold animation.
 - [ ] Community puzzles (UGC): "fold your own", post as a challenge, top-voted becomes a bonus puzzle. Stretch only.
 
 ### Submission day (Dec 7–8)

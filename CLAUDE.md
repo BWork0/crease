@@ -49,6 +49,7 @@ app uploaded and playtestable, not published).
   `PatternView.tsx`: static grid. `ResultCard.tsx`: post-solve card.
 - `src/client/components/Tutorial.tsx`: first-visit practice round.
   `src/client/landing.ts`: `landingOffset` (where a folded sheet glides in from).
+  `src/client/components/Sheet3D.tsx`: the 3D view.
 - `src/client/hooks/useCrease.ts`: game state, submit, share, peek, lastAction.
 - `src/client/index.css`: cutting-mat theme, fold/slide keyframes.
 - `tests/fold.test.ts`: engine and generator tests (imports `../src/shared/fold.ts`).
@@ -132,6 +133,12 @@ app uploaded and playtestable, not published).
   both halves. Fold = 420 ms 3D flip (`FOLD_MS`), then the Board remounts
   (`key={folds.length}`) and glides from `enterFrom` to center.
 - "Flip over" toggles the underside view (folding disabled while on).
+- 3D view (`components/Sheet3D.tsx`, angles in `view3d.ts`): the Flat | 3D
+  switch (game header) swaps the Board for a CSS-3D stack: every layer is a
+  cell-sized square with `up`/`down` faces (`backface-visibility: hidden`),
+  `LAYER_GAP` px apart. The group pivots with `transformOrigin: 0 0` after a
+  centering translate (the default origin made it orbit a corner). Drag or
+  arrows turn it; `peek` adds 180° to rotateY. Viewing only; solved → flat.
 - Solve celebration (`game.tsx`): when the sheet matches, the board stays for
   `CELEBRATE_MS` (1.4 s) with `Board celebrate` (pop + yellow outline) and
   `<Confetti>` before the result card; controls are disabled while saving.
