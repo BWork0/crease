@@ -3,15 +3,20 @@ import './index.css';
 import { StrictMode, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showToast } from '@devvit/web/client';
-import { foldShift, isVertical, replay, undersidePattern } from '../shared/fold';
+import { foldShift, isVertical, replay, undersidePattern, type Fold } from '../shared/fold';
 import { Board, type Offset } from './components/Board';
 import { PatternView } from './components/PatternView';
+import { Confetti } from './components/Confetti';
 import { ResultCard } from './components/ResultCard';
+import { buzz } from './haptics';
 import { useCrease } from './hooks/useCrease';
 
 /** The goal picture's cells: big enough to read, at most ~100px on its long side. */
 const goalCellSize = (w: number, h: number) =>
   Math.max(12, Math.min(22, Math.floor(100 / Math.max(w, h))));
+
+/** How long the matched sheet stays on screen before the result card. */
+const CELEBRATE_MS = 1400;
 
 const COACH_KEY = 'crease:coached';
 /** Best effort: storage can be blocked inside the post's iframe. */
@@ -47,6 +52,21 @@ export const App = () => {
   // One-line tips after the first two folds, each pointing at the header.
   const tip = coach && foldCount === 1 ? 'goal' : coach && foldCount === 2 ? 'back' : null;
   const glow = { animation: 'goal-glow 1.2s ease-in-out 3' };
+
+  // Solve celebration: hold the matched sheet (pop, paper bits) before the
+  // result card. Tied to this exact fold sequence, so a practice re-solve
+  // celebrates again.
+  const [celebratedFolds, setCelebratedFolds] = useState<Fold[] | null>(null);
+  const celebrating = game.solved && celebratedFolds !== game.folds;
+  // Saving or saved: the controls would do nothing, so show them disabled.
+  const locked = game.phase !== 'playing';
+  useEffect(() => {
+    if (!game.solved) return;
+    buzz([15, 40, 25]);
+    const folds = game.folds;
+    const id = window.setTimeout(() => setCelebratedFolds(folds), CELEBRATE_MS);
+    return () => window.clearTimeout(id);
+  }, [game.solved, game.folds]);
 
   // After a fold, start the new sheet where the paper physically landed.
   const enterFrom = useMemo((): Offset | null => {
@@ -110,7 +130,7 @@ export const App = () => {
         </div>
       </header>
 
-      {game.phase === 'solved' && game.outcome ? (
+      {game.phase === 'solved' && game.outcome && !celebrating ? (
         <ResultCard
           number={puzzle.number}
           outcome={game.outcome}
@@ -121,7 +141,8 @@ export const App = () => {
         />
       ) : (
         <>
-          <div className="flex-1 flex items-center justify-center min-h-[340px]">
+          <div className="relative flex-1 flex items-center justify-center min-h-[340px]">
+            {celebrating && <Confetti colors={[...puzzle.palette, '#ffd166']} />}
             <Board
               key={game.folds.length}
               sheet={game.sheet}
@@ -138,21 +159,23 @@ export const App = () => {
                     : undefined
               }
               disabled={game.phase !== 'playing' || game.solved}
+              celebrate={game.solved}
               onFold={game.fold}
             />
           </div>
           {game.solved && (
-            <p className="text-sm font-medium text-[#ffd166]">
-              {game.phase === 'submitting' ? 'Matched! Saving…' : `Matched in ${game.folds.length} folds`}
+            <p className="text-lg font-bold text-[#ffd166]" role="status">
+              Matched in {game.folds.length} {game.folds.length === 1 ? 'fold' : 'folds'}{' '}
+              {game.folds.length <= puzzle.par ? '⛳ par!' : `· +${game.folds.length - puzzle.par} over par`}
             </p>
           )}
           {game.phase === 'solved' && game.error && <p className="text-sm text-amber-200">{game.error}</p>}
           <div className="flex gap-3 pb-2">
-            <ControlButton onClick={game.undo} disabled={game.folds.length === 0}>Undo</ControlButton>
-            <ControlButton onClick={() => game.setPeek(!game.peek)} disabled={false} active={game.peek}>
+            <ControlButton onClick={game.undo} disabled={locked || game.folds.length === 0}>Undo</ControlButton>
+            <ControlButton onClick={() => game.setPeek(!game.peek)} disabled={locked} active={game.peek}>
               {game.peek ? 'Flip back' : 'Flip over'}
             </ControlButton>
-            <ControlButton onClick={game.reset} disabled={game.folds.length === 0}>Reset</ControlButton>
+            <ControlButton onClick={game.reset} disabled={locked || game.folds.length === 0}>Reset</ControlButton>
           </div>
         </>
       )}

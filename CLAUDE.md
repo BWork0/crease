@@ -119,6 +119,10 @@ app uploaded and playtestable, not published).
   both halves. Fold = 420 ms 3D flip (`FOLD_MS`), then the Board remounts
   (`key={folds.length}`) and glides from `enterFrom` to center.
 - "Flip over" toggles the underside view (folding disabled while on).
+- Solve celebration (`game.tsx`): when the sheet matches, the board stays for
+  `CELEBRATE_MS` (1.4 s) with `Board celebrate` (pop + yellow outline) and
+  `<Confetti>` before the result card; controls are disabled while saving.
+  `haptics.ts` `buzz()` vibrates on fold and match where supported.
 - First visit (no `crease:coached` in localStorage): `Board coach` shows a
   pulsing hand on the middle crease, then on a cell center beside it (never
   near another line, or tapping the hand would switch lines); after folds 1 and

@@ -15,6 +15,7 @@ import {
   type Sheet,
   type Side,
 } from '../../shared/fold';
+import { buzz } from '../haptics';
 
 type Crease = { vertical: boolean; line: number };
 
@@ -33,6 +34,8 @@ type BoardProps = {
   coach?: boolean;
   /** Replaces the hint shown while nothing is selected (first-visit tips). */
   idleHint?: string | undefined;
+  /** The sheet matches the goal: pop it once and keep a yellow outline. */
+  celebrate?: boolean;
   onFold: (fold: Fold) => void;
 };
 
@@ -71,6 +74,7 @@ export const Board = ({
   enterFrom,
   coach = false,
   idleHint,
+  celebrate = false,
   onFold,
 }: BoardProps) => {
   const [crease, setCrease] = useState<Crease | null>(null);
@@ -100,6 +104,7 @@ export const Board = ({
   };
 
   const startFold = (fold: Fold) => {
+    buzz(8);
     setFolding(fold);
     setCrease(null);
     timer.current = window.setTimeout(() => onFold(fold), FOLD_MS);
@@ -229,12 +234,20 @@ export const Board = ({
     width,
     height,
     perspective: 1200,
-    animation: enterFrom ? 'slide-in 260ms ease-out' : undefined,
+    animation:
+      [
+        enterFrom ? 'slide-in 260ms ease-out' : null,
+        celebrate ? `matched-pop 600ms ease-out ${enterFrom ? 260 : 0}ms forwards` : null,
+      ]
+        .filter(Boolean)
+        .join(', ') || undefined,
     '--dx': `${enterFrom?.dx ?? 0}px`,
     '--dy': `${enterFrom?.dy ?? 0}px`,
   };
 
-  const hint = peek
+  const hint = celebrate
+    ? ''
+    : peek
     ? 'Viewing the back of the sheet'
     : folding
       ? 'Folding…'

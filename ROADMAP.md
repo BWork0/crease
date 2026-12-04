@@ -97,7 +97,10 @@ the official rules page before submitting.
 ### P2: if time allows (Dec 6–7)
 
 - [ ] Swipe-to-fold gesture (drag a side across the crease).
-- [ ] Haptics/sound on fold; a small celebration on match.
+- [x] Haptics on fold; a small celebration on match: the matched sheet pops
+      with a yellow outline, paper bits burst in the day's colors, "Matched in
+      N folds ⛳ par!", then the result card after 1.4 s. Vibration on fold and
+      match (Android). No sound (a puzzle in a feed shouldn't make noise).
 - [ ] Keyboard accessibility (the Board is a single tap surface now).
 - [ ] Community puzzles (UGC): "fold your own", post as a challenge, top-voted becomes a bonus puzzle. Stretch only.
 
