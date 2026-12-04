@@ -88,7 +88,9 @@ the official rules page before submitting.
 - [ ] **Devvit Journeys (bonus).** Enable `permissions.journeys`, instrument
       start/fold/solve/share. Needs Reddit approval of the journey map, so
       request early.
-- [ ] Splash: show "N folders today" or the streak to pull people in from the feed.
+- [x] Splash: "Fold this → Into this" (start sheet and goal side by side),
+      "Par N · can you match it?", "🔥 Keep your N-day streak going" for a live
+      streak, and "N people have folded today" / "Be the first to fold today".
 
 ### P2: if time allows (Dec 6–7)
 

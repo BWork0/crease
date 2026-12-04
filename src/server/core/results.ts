@@ -21,6 +21,12 @@ export const getResult = async (
   return parsed;
 };
 
+/** Number of players who solved the day's puzzle. */
+export const countPlayers = async (dayKey: string): Promise<number> => {
+  const histogram = await redis.hGetAll(histogramKey(dayKey));
+  return Object.values(histogram).reduce((sum, count) => sum + Number(count), 0);
+};
+
 export const getStats = async (
   dayKey: string,
   myFolds: number

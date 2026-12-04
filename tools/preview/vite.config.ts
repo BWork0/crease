@@ -3,7 +3,8 @@
  * http://localhost:5173/splash.html or /game.html.
  * Mocks @devvit/web/client and the /api routes (in memory, fake crowd stats).
  * Add ?day=2026-12-06 to the page URL (or set PREVIEW_DAY) to pick the puzzle
- * day; PREVIEW_LOGGED_OUT=1 hides the username.
+ * day; PREVIEW_LOGGED_OUT=1 hides the username; PREVIEW_EMPTY=1 starts every
+ * day with no other players (the "be the first" feed card).
  */
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -42,12 +43,14 @@ const dayState = (day: string): DayState => {
   const { puzzle } = generatePuzzle(day);
   const state: DayState = {
     puzzle,
-    histogram: {
-      [puzzle.par]: 14,
-      [puzzle.par + 1]: 23,
-      [puzzle.par + 2]: 11,
-      [puzzle.par + 4]: 4,
-    },
+    histogram: process.env.PREVIEW_EMPTY
+      ? {}
+      : {
+          [puzzle.par]: 14,
+          [puzzle.par + 1]: 23,
+          [puzzle.par + 2]: 11,
+          [puzzle.par + 4]: 4,
+        },
     result: null,
     shared: false,
   };
@@ -99,6 +102,7 @@ const mockApi = (): Plugin => ({
           streak: day.result ? streak : { ...streak, current: 3 },
           stats: day.result ? stats(day, day.result.folds) : null,
           shared: day.shared,
+          players: Object.values(day.histogram).reduce((n, c) => n + c, 0),
         };
         return send(res, 200, body);
       }

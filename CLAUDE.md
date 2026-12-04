@@ -43,7 +43,8 @@ app uploaded and playtestable, not published).
 - `src/server/routes/api.ts`: `GET /api/init`, `POST /api/submit`, `POST /api/share`.
 - `src/server/core/puzzle.ts`: puzzle cache. `post.ts`: daily post creation.
   `results.ts`: results, histogram, streaks, share claims.
-- `src/client/splash.tsx`: inline feed view (keep light). `game.tsx`: expanded view.
+- `src/client/splash.tsx`: inline feed view (keep light): start sheet → goal,
+  par, streak nudge, players today (`InitResponse.players`). `game.tsx`: expanded view.
 - `src/client/components/Board.tsx`: interaction + fold animation.
   `PatternView.tsx`: static grid. `ResultCard.tsx`: post-solve card.
 - `src/client/hooks/useCrease.ts`: game state, submit, share, peek, lastAction.

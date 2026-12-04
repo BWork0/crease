@@ -20,6 +20,7 @@ import { getPuzzle } from '../core/puzzle';
 import {
   claimShare,
   confirmShare,
+  countPlayers,
   getResult,
   getStats,
   getStreak,
@@ -50,12 +51,13 @@ api.get('/init', async (c) => {
     reddit.getCurrentUsername(),
   ]);
   const result = username ? await getResult(dayKey, username) : null;
-  const [streak, stats, shared] = await Promise.all([
+  const [streak, stats, shared, players] = await Promise.all([
     username
       ? getStreak(username, today)
       : { current: 0, best: 0, lastDay: null },
     result ? getStats(dayKey, result.folds) : null,
     username && result ? hasShared(dayKey, username) : false,
+    countPlayers(dayKey),
   ]);
 
   return c.json<InitResponse>({
@@ -67,6 +69,7 @@ api.get('/init', async (c) => {
     streak,
     stats,
     shared,
+    players,
   });
 });
 

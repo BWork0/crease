@@ -30,6 +30,8 @@ export type InitResponse = {
   stats: Stats | null;
   /** Whether the player already posted their result comment for this day. */
   shared: boolean;
+  /** How many players have solved this day's puzzle (for the feed card). */
+  players: number;
 };
 
 export type SubmitRequest = {
