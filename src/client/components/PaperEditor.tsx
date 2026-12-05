@@ -86,7 +86,7 @@ export const PaperEditor = ({ bits, side, palette, cellSize, onPaint }: PaperEdi
           aria-label={`Row ${Math.floor(i / PAPER_SIZE) + 1}, column ${(i % PAPER_SIZE) + 1}: color ${bit + 1}`}
           onKeyDown={(e) => key(e, i)}
           onFocus={() => setFocus(i)}
-          className="border border-black/10 focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-[#ffd166] focus-visible:z-10"
+          className="border border-black/10 focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-glow focus-visible:z-10"
           style={{ background: palette[sideColor(side, bit)] }}
         />
       ))}

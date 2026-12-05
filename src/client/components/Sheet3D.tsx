@@ -195,7 +195,7 @@ export const Sheet3D = ({
       aria-label={`3D view of the sheet, ${layout.w} by ${layout.h}, ${layout.layers} ${
         layout.layers === 1 ? 'layer' : 'layers'
       } high. Drag or use the arrow keys to turn it.`}
-      className="relative select-none touch-none cursor-grab active:cursor-grabbing rounded-xl focus-visible:outline-solid focus-visible:outline-4 focus-visible:outline-[#ffd166]"
+      className="relative select-none touch-none cursor-grab active:cursor-grabbing rounded-xl focus-visible:outline-solid focus-visible:outline-4 focus-visible:outline-glow"
       style={{ width, height, perspective: 1100 }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

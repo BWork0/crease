@@ -144,9 +144,9 @@ export const Tutorial = ({
     <div className="mat flex flex-col items-center gap-4 min-h-screen p-4">
       <header className="w-full max-w-sm flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white">How to play</h1>
-          <p className="text-sm text-white/75">Practice sheet · not scored</p>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
+          <h1 className="text-xl font-bold text-ink">How to play</h1>
+          <p className="text-sm text-ink/75">Practice sheet · not scored</p>
+          <div className="mt-2 flex items-center gap-1.5 text-xs text-ink/75">
             Paper back
             <span
               className="rounded-sm"
@@ -164,7 +164,7 @@ export const Tutorial = ({
         <div
           className={`flex flex-col items-center gap-1 ${stage === 'goal' || stage === 'done' ? '' : 'invisible'}`}
         >
-          <span className="text-[11px] uppercase tracking-wider text-white/75">
+          <span className="text-[11px] uppercase tracking-wider text-ink/75">
             Make this
           </span>
           <div
@@ -180,8 +180,8 @@ export const Tutorial = ({
         </div>
       </header>
 
-      <section className="w-full max-w-sm min-h-[11.25rem] rounded-2xl bg-black/30 p-4 text-white flex flex-col gap-3">
-        <p className="text-[11px] uppercase tracking-wider text-white/60">
+      <section className="w-full max-w-sm min-h-[11.25rem] rounded-2xl bg-panel p-4 text-ink flex flex-col gap-3">
+        <p className="text-[11px] uppercase tracking-wider text-ink/60">
           Step {stepNo} of {STEPS.length - 1}
         </p>
         <p className="leading-snug" role="status" aria-live="polite">
@@ -199,7 +199,7 @@ export const Tutorial = ({
             <button
               type="button"
               autoFocus
-              className="rounded-full bg-[#d93900] px-6 py-2 font-medium cursor-pointer"
+              className="rounded-full bg-[#d93900] px-6 py-2 font-medium text-white cursor-pointer"
               onClick={() => setStage(stage === 'front' ? 'flip' : 'goal')}
             >
               Next
@@ -208,7 +208,7 @@ export const Tutorial = ({
             <button
               type="button"
               autoFocus
-              className="rounded-full bg-[#d93900] px-6 py-2 font-medium cursor-pointer"
+              className="rounded-full bg-[#d93900] px-6 py-2 font-medium text-white cursor-pointer"
               onClick={() => onClose(true)}
             >
               Play today’s Crease
@@ -219,7 +219,7 @@ export const Tutorial = ({
           {stage !== 'done' && (
             <button
               type="button"
-              className="text-sm text-white/70 underline underline-offset-2 cursor-pointer"
+              className="text-sm text-ink/70 underline underline-offset-2 cursor-pointer"
               onClick={() => onClose(false)}
             >
               Skip tutorial
@@ -286,8 +286,8 @@ const TutorialButton = ({
     onClick={onClick}
     disabled={disabled}
     style={glow ? glowForever : undefined}
-    className={`rounded-full border px-5 py-2 text-white disabled:opacity-35 cursor-pointer transition-colors ${
-      active ? 'bg-white/20 border-white' : 'border-white/45 hover:bg-white/10'
+    className={`rounded-full border px-5 py-2 text-ink disabled:opacity-35 cursor-pointer transition-colors ${
+      active ? 'bg-ink/20 border-ink' : 'border-ink/45 hover:bg-ink/10'
     }`}
   >
     {children}

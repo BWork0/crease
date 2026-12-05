@@ -432,7 +432,7 @@ export const Board = ({
       <div
         ref={sheetRef}
         tabIndex={disabled ? -1 : 0}
-        className="relative select-none touch-none cursor-pointer paper-shadow focus-visible:outline-solid focus-visible:outline-4 focus-visible:outline-offset-6 focus-visible:outline-[#ffd166]"
+        className="relative select-none touch-none cursor-pointer paper-shadow focus-visible:outline-solid focus-visible:outline-4 focus-visible:outline-offset-6 focus-visible:outline-glow"
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
@@ -542,7 +542,7 @@ export const Board = ({
           </div>
         )}
       </div>
-      <p className="text-sm text-white/85 h-5" aria-live="polite">
+      <p className="text-sm text-ink/85 h-5" aria-live="polite">
         {hint}
       </p>
     </div>
@@ -552,7 +552,7 @@ export const Board = ({
 /** A pulsing ring with a pointing hand whose fingertip sits at (x, y). */
 const CoachHand = ({ x, y }: { x: number; y: number }) => (
   <div className="absolute pointer-events-none z-20" style={{ left: x, top: y }} aria-hidden="true" data-coach>
-    <span className="absolute -left-4 -top-4 w-8 h-8 rounded-full border-4 border-[#ffd166] animate-ping" />
+    <span className="absolute -left-4 -top-4 w-8 h-8 rounded-full border-4 border-glow animate-ping" />
     <span className="absolute -left-2 -top-2 w-4 h-4 rounded-full bg-[#ffd166]" />
     <span
       className="absolute text-4xl leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.6)]"

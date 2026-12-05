@@ -167,10 +167,10 @@ export const App = () => {
   const back = useMemo(() => (game.init ? undersidePattern(game.init.puzzle.start) : null), [game.init]);
 
   if (game.phase === 'loading') {
-    return <Screen><p className="text-white/80 m-auto">Unfolding today's sheet…</p></Screen>;
+    return <Screen><p className="text-ink/80 m-auto">Unfolding today's sheet…</p></Screen>;
   }
   if (game.phase === 'error' || !game.init || !game.sheet) {
-    return <Screen><p className="text-red-200 m-auto">{game.error ?? 'Something went wrong'}</p></Screen>;
+    return <Screen><p className="text-red-800 dark:text-red-200 m-auto">{game.error ?? 'Something went wrong'}</p></Screen>;
   }
 
   if (tutorial) return <Tutorial cellSize={cellSize} onClose={closeTutorial} />;
@@ -201,12 +201,12 @@ export const App = () => {
     <Screen>
       <header className="w-full max-w-sm flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
+          <h1 className="text-xl font-bold text-ink flex items-center gap-2">
             {title}
             <button
               type="button"
               onClick={() => setTutorial(true)}
-              className="size-6 rounded-full border border-white/45 text-sm font-medium text-white/80 hover:bg-white/10 cursor-pointer"
+              className="size-6 rounded-full border border-ink/45 text-sm font-medium text-ink/80 hover:bg-ink/10 cursor-pointer"
               aria-label="How to play"
               title="How to play"
             >
@@ -214,17 +214,17 @@ export const App = () => {
             </button>
           </h1>
           {challenge && (
-            <p className="text-sm text-white/75">
+            <p className="text-sm text-ink/75">
               by u/{challenge.author}
-              {challenge.featuredOn && <span className="text-[#ffd166]"> · ⭐ bonus</span>}
+              {challenge.featuredOn && <span className="text-accent"> · ⭐ bonus</span>}
             </p>
           )}
-          <p className="text-sm text-white/75">
+          <p className="text-sm text-ink/75">
             {game.phase === 'solved' ? `Par ${puzzle.par}` : `${game.folds.length} / par ${puzzle.par} folds`}
             {game.hints > 0 && game.phase !== 'solved' && ` · 💡 ${game.hints}`}
             {!game.init.isToday && !challenge && ' · archive'}
           </p>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
+          <div className="mt-2 flex items-center gap-1.5 text-xs text-ink/75">
             Paper back
             {back && (
               <span className="rounded-sm" style={tip === 'back' ? glow : undefined}>
@@ -233,7 +233,7 @@ export const App = () => {
             )}
           </div>
           <div className={`mt-2 flex items-center gap-2 ${game.solved ? 'invisible' : ''}`}>
-            <div className="flex rounded-full border border-white/45 p-0.5 text-xs" role="group" aria-label="View">
+            <div className="flex rounded-full border border-ink/45 p-0.5 text-xs" role="group" aria-label="View">
               {[false, true].map((is3d) => {
                 const on = is3d === threeD;
                 return (
@@ -243,7 +243,7 @@ export const App = () => {
                     aria-pressed={on}
                     onClick={() => setThreeD(is3d)}
                     className={`rounded-full px-2.5 py-0.5 cursor-pointer ${
-                      on ? 'bg-white text-[#23423a] font-semibold' : 'text-white/85'
+                      on ? 'bg-ink text-on-ink font-semibold' : 'text-ink/85'
                     }`}
                   >
                     {is3d ? '3D' : 'Flat'}
@@ -255,7 +255,7 @@ export const App = () => {
               <button
                 type="button"
                 onClick={() => setView3d(DEFAULT_VIEW)}
-                className="text-xs text-white/70 underline underline-offset-2 cursor-pointer"
+                className="text-xs text-ink/70 underline underline-offset-2 cursor-pointer"
               >
                 Reset view
               </button>
@@ -263,7 +263,7 @@ export const App = () => {
           </div>
         </div>
         <div className="flex flex-col items-center gap-1">
-          <span className="text-[11px] uppercase tracking-wider text-white/75">Make this</span>
+          <span className="text-[11px] uppercase tracking-wider text-ink/75">Make this</span>
           <div className="rounded-sm" style={tip === 'goal' ? glow : undefined}>
             <PatternView
               pattern={puzzle.target}
@@ -301,7 +301,7 @@ export const App = () => {
                   view={view3d}
                   onViewChange={setView3d}
                 />
-                <p className="text-sm text-white/85 h-5" aria-live="polite">
+                <p className="text-sm text-ink/85 h-5" aria-live="polite">
                   Drag to turn it · switch to Flat to fold
                 </p>
               </div>
@@ -334,12 +334,12 @@ export const App = () => {
             )}
           </div>
           {game.solved && (
-            <p className="text-lg font-bold text-[#ffd166]" role="status">
+            <p className="text-lg font-bold text-accent" role="status">
               Matched in {game.folds.length} {game.folds.length === 1 ? 'fold' : 'folds'}{' '}
               {game.folds.length <= puzzle.par ? '⛳ par!' : `· +${game.folds.length - puzzle.par} over par`}
             </p>
           )}
-          {game.phase === 'solved' && game.error && <p className="text-sm text-amber-200">{game.error}</p>}
+          {game.phase === 'solved' && game.error && <p className="text-sm text-amber-800 dark:text-amber-200">{game.error}</p>}
           <div className="flex gap-2 pb-2">
             <ControlButton onClick={game.undo} disabled={locked || game.folds.length === 0} glow={hintUndo > 0 && hintUndo < game.folds.length}>
               Undo
@@ -389,7 +389,7 @@ const Welcome = ({ onStart, onSkip }: { onStart: () => void; onSkip: () => void 
       <p className="text-4xl" aria-hidden="true">
         👋
       </p>
-      <h2 id="welcome-title" className="text-xl font-bold text-gray-900 dark:text-white">
+      <h2 id="welcome-title" className="text-xl font-bold text-gray-900 dark:text-ink">
         First time folding?
       </h2>
       <p className="text-sm text-gray-600 dark:text-gray-300">
@@ -442,8 +442,8 @@ const ControlButton = ({
     disabled={disabled}
     aria-label={label}
     style={glow ? { animation: 'goal-glow 1.2s ease-in-out infinite' } : undefined}
-    className={`rounded-full border px-3 py-2 text-white disabled:opacity-35 cursor-pointer transition-colors whitespace-nowrap ${
-      active ? 'bg-white/20 border-white' : 'border-white/45 hover:bg-white/10'
+    className={`rounded-full border px-3 py-2 text-ink disabled:opacity-35 cursor-pointer transition-colors whitespace-nowrap ${
+      active ? 'bg-ink/20 border-ink' : 'border-ink/45 hover:bg-ink/10'
     }`}
   >
     {children}

@@ -133,7 +133,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
           <p className="text-4xl" aria-hidden="true">
             🎉
           </p>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">Challenge posted!</h2>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-ink">Challenge posted!</h2>
           <PatternView pattern={goal} palette={palette} cellSize={Math.floor(96 / Math.max(goal.w, goal.h))} />
           <p className="text-sm text-gray-600 dark:text-gray-300">
             Par {posted.par}. Upvotes count: the top-voted challenge of the week becomes a bonus puzzle on the daily
@@ -168,11 +168,11 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
       <Screen>
         <header className="w-full max-w-sm flex items-start justify-between">
           <div>
-            <h1 className="text-xl font-bold text-white">Make a challenge</h1>
-            <p className="text-sm text-white/75">Step 1 of 2 · design your paper</p>
+            <h1 className="text-xl font-bold text-ink">Make a challenge</h1>
+            <p className="text-sm text-ink/75">Step 1 of 2 · design your paper</p>
           </div>
           <div className="flex flex-col items-center gap-1">
-            <span className="text-[11px] uppercase tracking-wider text-white/75">{other}</span>
+            <span className="text-[11px] uppercase tracking-wider text-ink/75">{other}</span>
             <PatternView
               pattern={{ w: PAPER_SIZE, h: PAPER_SIZE, colors: otherView.map((b) => sideColor(other, b)) }}
               palette={palette}
@@ -183,7 +183,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
         </header>
 
         <div className="w-full max-w-sm flex items-center justify-between">
-          <div className="flex rounded-full border border-white/45 p-0.5 text-sm" role="group" aria-label="Side to edit">
+          <div className="flex rounded-full border border-ink/45 p-0.5 text-sm" role="group" aria-label="Side to edit">
             {SIDES.map((s) => (
               <button
                 key={s}
@@ -191,7 +191,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
                 aria-pressed={s === side}
                 onClick={() => setSide(s)}
                 className={`rounded-full px-4 py-1 capitalize cursor-pointer ${
-                  s === side ? 'bg-white text-[#23423a] font-semibold' : 'text-white/85'
+                  s === side ? 'bg-ink text-on-ink font-semibold' : 'text-ink/85'
                 }`}
               >
                 {s}
@@ -201,7 +201,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
           <button
             type="button"
             onClick={() => edit(randomPaper(Math.random))}
-            className="rounded-full border border-white/45 px-4 py-1.5 text-sm text-white hover:bg-white/10 cursor-pointer"
+            className="rounded-full border border-ink/45 px-4 py-1.5 text-sm text-ink hover:bg-ink/10 cursor-pointer"
           >
             🎲 Surprise me
           </button>
@@ -209,11 +209,11 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
 
         <div className="flex flex-col items-center gap-2">
           <PaperEditor bits={view} side={side} palette={palette} cellSize={editorCell} onPaint={paint} />
-          <p className="text-xs text-white/70">Tap or drag over squares to swap their color</p>
+          <p className="text-xs text-ink/70">Tap or drag over squares to swap their color</p>
         </div>
 
         <section className="w-full max-w-sm flex flex-col gap-1.5" aria-label="Colors">
-          <span className="text-[11px] uppercase tracking-wider text-white/65">Colors</span>
+          <span className="text-[11px] uppercase tracking-wider text-ink/65">Colors</span>
           <div className="flex justify-between">
             {MAKER_PALETTES.map((colors, index) => (
               <button
@@ -223,7 +223,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
                 aria-pressed={index === paper.palette}
                 onClick={() => edit({ ...paper, palette: index })}
                 className={`grid grid-cols-2 size-11 overflow-hidden rounded-lg border-2 cursor-pointer ${
-                  index === paper.palette ? 'border-[#ffd166]' : 'border-white/20'
+                  index === paper.palette ? 'border-glow' : 'border-ink/20'
                 }`}
               >
                 {[colors[2], colors[3], colors[0], colors[1]].map((color, k) => (
@@ -235,7 +235,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
         </section>
 
         <section className="w-full max-w-sm flex flex-col gap-1.5" aria-label={`Patterns for the ${side}`}>
-          <span className="text-[11px] uppercase tracking-wider text-white/65">Pattern for the {side}</span>
+          <span className="text-[11px] uppercase tracking-wider text-ink/65">Pattern for the {side}</span>
           <div className="grid grid-cols-6 gap-2 justify-items-center">
             {PATTERNS.map((pattern) => {
               const bits = patternBits(side, pattern.at);
@@ -248,7 +248,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
                   title={pattern.name}
                   aria-pressed={on}
                   onClick={() => edit({ ...paper, [side]: bits })}
-                  className={`rounded-md border-2 p-0.5 cursor-pointer ${on ? 'border-[#ffd166]' : 'border-transparent'}`}
+                  className={`rounded-md border-2 p-0.5 cursor-pointer ${on ? 'border-glow' : 'border-transparent'}`}
                 >
                   <PatternView
                     pattern={{
@@ -266,7 +266,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
               );
             })}
           </div>
-          <div className="flex gap-4 text-xs text-white/75">
+          <div className="flex gap-4 text-xs text-ink/75">
             <button
               type="button"
               onClick={() => edit({ ...paper, [side]: paper[side].map((b) => 1 - b) })}
@@ -300,7 +300,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-white/45 px-5 py-2 text-white hover:bg-white/10 cursor-pointer"
+            className="rounded-full border border-ink/45 px-5 py-2 text-ink hover:bg-ink/10 cursor-pointer"
           >
             Cancel
           </button>
@@ -311,7 +311,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
 
   const status: ReactNode =
     error ? (
-      <span className="text-amber-200">{error}</span>
+      <span className="text-amber-800 dark:text-amber-200">{error}</span>
     ) : folds.length === 0 ? (
       'Fold your paper into a new picture. Other players try to match it.'
     ) : folds.length < CHALLENGE_MIN_PAR ? (
@@ -319,10 +319,10 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
     ) : !check ? (
       'Working out par…'
     ) : !check.ok ? (
-      <span className="text-amber-200">✗ {check.reason}</span>
+      <span className="text-amber-800 dark:text-amber-200">✗ {check.reason}</span>
     ) : (
       <>
-        <b className="text-[#ffd166]">✓ Ready: par {check.par}</b>
+        <b className="text-accent">✓ Ready: par {check.par}</b>
         {check.par < folds.length && ` (the shortest way takes ${check.par} folds, not ${folds.length})`}
       </>
     );
@@ -331,11 +331,11 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
     <Screen>
       <header className="w-full max-w-sm flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white">Make a challenge</h1>
-          <p className="text-sm text-white/75">
+          <h1 className="text-xl font-bold text-ink">Make a challenge</h1>
+          <p className="text-sm text-ink/75">
             Step 2 of 2 · {folds.length} / {CHALLENGE_MAX_FOLDS} folds
           </p>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
+          <div className="mt-2 flex items-center gap-1.5 text-xs text-ink/75">
             Paper back
             <PatternView pattern={back} palette={palette} cellSize={3} gridLines={false} />
             <button
@@ -352,7 +352,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
           </div>
         </div>
         <div className="flex flex-col items-center gap-1">
-          <span className="text-[11px] uppercase tracking-wider text-white/75">Your goal</span>
+          <span className="text-[11px] uppercase tracking-wider text-ink/75">Your goal</span>
           <div className="rounded-sm" style={ready ? glow : undefined}>
             <PatternView
               pattern={goal}
@@ -363,7 +363,7 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
         </div>
       </header>
 
-      <p className="w-full max-w-sm min-h-10 text-sm text-white/90 leading-snug" role="status" aria-live="polite">
+      <p className="w-full max-w-sm min-h-10 text-sm text-ink/90 leading-snug" role="status" aria-live="polite">
         {status}
       </p>
 
@@ -405,12 +405,12 @@ export const Maker = ({ puzzle, cellSize, challengesLeft, onPost, onClose }: Mak
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full border border-white/45 px-5 py-2 text-white hover:bg-white/10 cursor-pointer"
+          className="rounded-full border border-ink/45 px-5 py-2 text-ink hover:bg-ink/10 cursor-pointer"
         >
           Cancel
         </button>
       </div>
-      <p className="text-xs text-white/60 -mt-2 pb-2">
+      <p className="text-xs text-ink/60 -mt-2 pb-2">
         {challengesLeft > 0
           ? `Posts to this subreddit as you · ${challengesLeft} of ${MAX_CHALLENGES_PER_DAY} left today`
           : `That’s ${MAX_CHALLENGES_PER_DAY} challenges today: come back tomorrow`}
@@ -438,8 +438,8 @@ const MakerButton = ({
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className={`rounded-full border px-4 py-2 text-white disabled:opacity-35 cursor-pointer transition-colors ${
-      active ? 'bg-white/20 border-white' : 'border-white/45 hover:bg-white/10'
+    className={`rounded-full border px-4 py-2 text-ink disabled:opacity-35 cursor-pointer transition-colors ${
+      active ? 'bg-ink/20 border-ink' : 'border-ink/45 hover:bg-ink/10'
     }`}
   >
     {children}

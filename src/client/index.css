@@ -1,11 +1,57 @@
 @import 'tailwindcss';
 
-/* Cutting mat: keeps cream paper readable in both light and dark mode. */
+/*
+ * Light and dark theme. Reddit's light/dark switch reaches the post's web
+ * view only as `prefers-color-scheme`, and only because the page opts in
+ * (`color-scheme` here and the meta tag in the HTML). Everything on the
+ * mat uses these tokens, so the theme changes live, without a reload:
+ * - mat / mat-line: the cutting mat and its grid
+ * - ink: text, outlines and lines on the mat (`text-ink/75` etc.)
+ * - accent: highlighted text on the mat (streak, bonus, arrows)
+ * - glow: rings that draw the eye (goal glow, selected chips, focus)
+ * - panel: a box on the mat (tutorial text)
+ * - on-ink: text on an `ink` background (selected toggle)
+ * Cards (white / dark gray) use Tailwind's `dark:` variants, the same query.
+ */
+@theme inline {
+  --color-mat: var(--mat);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-accent: var(--accent);
+  --color-glow: var(--glow);
+  --color-panel: var(--panel);
+}
+
+:root {
+  color-scheme: light dark;
+  --mat: #23423a;
+  --mat-line: rgba(255, 255, 255, 0.06);
+  --ink: #ffffff;
+  --on-ink: #23423a;
+  --accent: #ffd166;
+  --glow: #ffd166;
+  --panel: rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    /* A light sage mat: cream paper still stands out, dark ink reads well. */
+    --mat: #a9c9b8;
+    --mat-line: rgba(16, 42, 35, 0.1);
+    --ink: #102a23;
+    --on-ink: #e8f1ec;
+    --accent: #8a3a00;
+    --glow: #d93900;
+    --panel: rgba(255, 255, 255, 0.5);
+  }
+}
+
+/* Cutting mat: the cream paper always has contrast against it. */
 .mat {
-  background-color: #23423a;
+  background-color: var(--mat);
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    linear-gradient(var(--mat-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
@@ -52,7 +98,7 @@
 /* Draws the eye to the goal pattern after the first fold. */
 @keyframes goal-glow {
   50% {
-    box-shadow: 0 0 0 4px #ffd166;
+    box-shadow: 0 0 0 4px var(--glow);
   }
 }
 

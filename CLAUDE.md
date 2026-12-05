@@ -235,8 +235,16 @@ app uploaded and playtestable, not published).
   2 `idleHint` points at the goal / paper-back swatch, which glow. The flag is
   set at the first fold. Hints never reveal the day's solution.
 - The goal ("Make this") uses `goalCellSize` (≤ ~100 px on its long side).
-- Theme: dark green cutting mat (`.mat`) in both light and dark mode, so the
-  cream paper always has contrast.
+- Theme follows Reddit's light/dark switch. It reaches the web view only as
+  `prefers-color-scheme`, and only because the pages opt in (`<meta
+  name="color-scheme" content="light dark">` + `color-scheme` in CSS; Android
+  web views need the meta tag). Devvit 0.15.4 has no theme API. Light = sage
+  mat with dark ink, dark = the dark green mat. Everything on the mat uses
+  the tokens in `index.css` (`text-ink/75`, `border-ink/45`, `text-accent`,
+  `border-glow`, `bg-panel`, `bg-ink text-on-ink`); never `text-white` or
+  `#ffd166` on the mat (only on orange buttons / on the paper). Cards use
+  `dark:` variants. Switches live, no reload. Playwright: `colorScheme` in
+  `newContext`, `page.emulateMedia` to switch.
 
 ## Conventions and gotchas
 

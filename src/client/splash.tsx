@@ -46,14 +46,14 @@ export const Splash = () => {
     <div className="mat flex flex-col justify-center items-center min-h-screen gap-3 p-4">
       {challenge ? (
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-white">Crease challenge</h1>
-          <p className="text-sm text-white/80">
+          <h1 className="text-2xl font-bold text-ink">Crease challenge</h1>
+          <p className="text-sm text-ink/80">
             made by u/{challenge.author}
-            {challenge.featuredOn && <span className="text-[#ffd166]"> · ⭐ bonus puzzle</span>}
+            {challenge.featuredOn && <span className="text-accent"> · ⭐ bonus puzzle</span>}
           </p>
         </div>
       ) : (
-        <h1 className="text-2xl font-bold text-white">
+        <h1 className="text-2xl font-bold text-ink">
           Crease{init ? ` #${init.puzzle.number}` : ''}
         </h1>
       )}
@@ -63,25 +63,25 @@ export const Splash = () => {
           <div className="flex items-center gap-4">
             <figure className="flex flex-col items-center gap-1.5">
               <PatternView pattern={visiblePattern(init.puzzle.start)} palette={init.puzzle.palette} cellSize={16} />
-              <figcaption className="text-[11px] uppercase tracking-wider text-white/65">Fold this</figcaption>
+              <figcaption className="text-[11px] uppercase tracking-wider text-ink/65">Fold this</figcaption>
             </figure>
-            <span className="text-2xl text-[#ffd166] pb-5" aria-hidden="true">
+            <span className="text-2xl text-accent pb-5" aria-hidden="true">
               →
             </span>
             <figure className="flex flex-col items-center gap-1.5">
               <PatternView pattern={init.puzzle.target} palette={init.puzzle.palette} cellSize={targetCell} />
-              <figcaption className="text-[11px] uppercase tracking-wider text-white/65">Into this</figcaption>
+              <figcaption className="text-[11px] uppercase tracking-wider text-ink/65">Into this</figcaption>
             </figure>
           </div>
-          <p className="text-sm text-white/80">
+          <p className="text-sm text-ink/80">
             {result
               ? `Solved in ${result.folds} folds (par ${result.par}) · 🔥 ${init.streak.current}`
               : `Par ${init.puzzle.par} · can you match it?`}
           </p>
-          {nudge && <p className="text-sm font-medium text-[#ffd166]">{nudge}</p>}
-          {crowd && <p className="text-xs text-white/65">{crowd}</p>}
+          {nudge && <p className="text-sm font-medium text-accent">{nudge}</p>}
+          {crowd && <p className="text-xs text-ink/65">{crowd}</p>}
           {bonus && (
-            <p className="text-xs text-[#ffd166]">
+            <p className="text-xs text-accent">
               ⭐ Bonus today: u/{bonus.author}’s challenge (par {bonus.par})
             </p>
           )}
