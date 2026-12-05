@@ -64,6 +64,11 @@ describe('shareText', () => {
     assert.doesNotMatch(shareText(base), /hint/);
   });
 
+  it('names a player-made challenge instead of the puzzle number', () => {
+    const text = shareText({ ...base, title: 'u/paper_crane’s Crease challenge' });
+    assert.match(text, /^\*\*u\/paper_crane’s Crease challenge\*\* 📄 4 folds/);
+  });
+
   it('breaks grid rows with two trailing spaces', () => {
     const text = shareText({ ...base, target: { w: 1, h: 2, colors: [0, 2] } });
     assert.match(text, /⬜ {2}\n🟥/);

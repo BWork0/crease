@@ -126,18 +126,19 @@ export type RecordOutcome = {
 };
 
 /**
- * Store a verified solve. Only a player's first solve of a day counts; only
- * solving on the puzzle's own day extends the streak.
+ * Store a verified solve. Only a player's first solve of a puzzle counts;
+ * only solving a daily puzzle on its own day extends the streak.
  */
 export const recordSolve = async (opts: {
-  dayKey: string;
+  /** The puzzle's results key: its day, or "challenge:{id}" (never extends a streak). */
+  key: string;
   today: string;
   username: string;
   folds: number;
   par: number;
   hints: number | null;
 }): Promise<RecordOutcome> => {
-  const { dayKey, today, username, folds, par, hints } = opts;
+  const { key: dayKey, today, username, folds, par, hints } = opts;
   const fresh: PlayerResult = { folds, par, solvedAt: Date.now(), hints };
   const isFirst = await redis.hSetNX(
     resultsKey(dayKey),

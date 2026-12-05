@@ -81,6 +81,8 @@ export const patternEmoji = (pattern: Pattern, palette: readonly string[]): stri
 
 export type ShareInput = {
   number: number;
+  /** Replaces "Crease #N" (e.g. for a player-made challenge). */
+  title?: string;
   folds: number;
   par: number;
   streak: number;
@@ -95,12 +97,12 @@ export const hintsLabel = (hints: number): string =>
   hints === 0 ? '🧠 no hints' : `💡 ${hints} ${hints === 1 ? 'hint' : 'hints'}`;
 
 /** Reddit markdown. Grid rows end in two spaces, a hard line break. */
-export const shareText = ({ number, folds, par, streak, hints, target, palette }: ShareInput): string => {
+export const shareText = ({ number, title, folds, par, streak, hints, target, palette }: ShareInput): string => {
   const overPar = folds - par;
   const score = overPar <= 0 ? '⛳ par!' : `+${overPar} over par`;
   const help = hints === null ? '' : ` · ${hintsLabel(hints)}`;
   const parts = [
-    `**Crease #${number}** 📄 ${folds} folds (${score})${help}`,
+    `**${title ?? `Crease #${number}`}** 📄 ${folds} folds (${score})${help}`,
     patternEmoji(target, palette).join('  \n'),
   ];
   if (streak > 1) parts.push(`🔥 ${streak}-day streak`);

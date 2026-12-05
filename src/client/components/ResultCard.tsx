@@ -1,25 +1,38 @@
 import { useEffect, useState } from 'react';
+import { navigateTo } from '@devvit/web/client';
+import type { BonusInfo } from '../../shared/api';
 import { FLAIR_TIERS, nextTier } from '../../shared/flair';
 import { msUntilNextDay } from '../../shared/fold';
 import { hintsLabel } from '../../shared/share';
 import type { Outcome } from '../hooks/useCrease';
+import { PatternView } from './PatternView';
 
 type ResultCardProps = {
-  number: number;
+  /** "Crease #6", or "u/name’s challenge". */
+  title: string;
+  /** A player-made puzzle: it does not count toward the streak. */
+  isChallenge: boolean;
   outcome: Outcome;
   shared: boolean;
   canShare: boolean;
   onShare: () => void;
   onPractice: () => void;
+  /** The day's bonus puzzle (daily posts only). */
+  bonus: BonusInfo | null;
+  /** Open "Make your own"; null hides it (logged out, or none left today). */
+  onMake: (() => void) | null;
 };
 
 export const ResultCard = ({
-  number,
+  title,
+  isChallenge,
   outcome,
   shared,
   canShare,
   onShare,
   onPractice,
+  bonus,
+  onMake,
 }: ResultCardProps) => {
   const { result, streak, stats, newFlair } = outcome;
   const next = nextTier(streak.current);
@@ -32,7 +45,7 @@ export const ResultCard = ({
   return (
     <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-gray-800 p-5 shadow-lg flex flex-col gap-4">
       <div className="text-center">
-        <p className="text-sm text-gray-500 dark:text-gray-400">Crease #{number}</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{title}</p>
         <p className="text-3xl font-bold text-gray-900 dark:text-white">
           {result.folds} folds {overPar === 0 ? '⛳' : `(+${overPar})`}
         </p>
@@ -59,22 +72,49 @@ export const ResultCard = ({
         ))}
       </div>
 
-      <div className="flex flex-col items-center gap-1.5 text-center text-sm text-gray-700 dark:text-gray-200">
-        <p>
-          🔥 {streak.current}-day streak · best {streak.best}
+      {isChallenge ? (
+        <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+          Challenges are bonus fun: your 🔥 {streak.current}-day streak counts daily puzzles only.
         </p>
-        {newFlair ? (
-          <p className="flex items-center gap-1.5 font-medium">
-            New flair unlocked <FlairPill text={newFlair} />
+      ) : (
+        <div className="flex flex-col items-center gap-1.5 text-center text-sm text-gray-700 dark:text-gray-200">
+          <p>
+            🔥 {streak.current}-day streak · best {streak.best}
           </p>
-        ) : (
-          next && (
-            <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-              {next.daysLeft} more {next.daysLeft === 1 ? 'day' : 'days'} to <FlairPill text={next.tier.text} />
+          {newFlair ? (
+            <p className="flex items-center gap-1.5 font-medium">
+              New flair unlocked <FlairPill text={newFlair} />
             </p>
-          )
-        )}
-      </div>
+          ) : (
+            next && (
+              <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                {next.daysLeft} more {next.daysLeft === 1 ? 'day' : 'days'} to <FlairPill text={next.tier.text} />
+              </p>
+            )
+          )}
+        </div>
+      )}
+
+      {bonus && (
+        <button
+          type="button"
+          onClick={() => navigateTo(bonus.url)}
+          className="flex items-center gap-3 rounded-xl border border-[#ffd166] bg-[#fff8e1] dark:bg-[#3a3320] p-3 text-left cursor-pointer hover:brightness-95"
+        >
+          <PatternView
+            pattern={bonus.target}
+            palette={bonus.palette}
+            cellSize={Math.floor(44 / Math.max(bonus.target.w, bonus.target.h))}
+            gridLines={false}
+          />
+          <span className="flex-1 text-sm text-gray-800 dark:text-gray-100">
+            <b>⭐ Bonus puzzle</b>
+            <br />
+            u/{bonus.author}’s challenge · par {bonus.par}
+          </span>
+          <span className="text-sm font-semibold text-[#d93900] dark:text-[#ffd166]">Play →</span>
+        </button>
+      )}
 
       <div className="flex gap-2">
         {canShare && (
@@ -95,6 +135,15 @@ export const ResultCard = ({
           Fold again
         </button>
       </div>
+      {onMake && (
+        <button
+          type="button"
+          onClick={onMake}
+          className="-mt-1 rounded-full border border-dashed border-gray-400 dark:border-gray-500 py-2 text-sm text-gray-800 dark:text-gray-100 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700"
+        >
+          ✏️ Make your own challenge from this sheet
+        </button>
+      )}
       <Countdown />
     </div>
   );

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Paper } from '../../shared/paper';
 import type {
+  ChallengeRequest,
+  ChallengeResponse,
   ErrorResponse,
   HintResponse,
   InitResponse,
@@ -18,19 +21,19 @@ export type Outcome = Omit<SubmitResponse, 'type'>;
 
 type Phase = 'loading' | 'error' | 'playing' | 'submitting' | 'solved';
 
-/** Hints per day on this device: only for logged-out players (the server counts the rest). */
-const hintsKey = (dayKey: string) => `crease:hints:${dayKey}`;
-const readHints = (dayKey: string): number => {
+/** Hints per puzzle on this device: only for logged-out players (the server counts the rest). */
+const hintsKey = (key: string) => `crease:hints:${key}`;
+const readHints = (key: string): number => {
   try {
-    const n = Number(window.localStorage.getItem(hintsKey(dayKey)));
+    const n = Number(window.localStorage.getItem(hintsKey(key)));
     return Number.isInteger(n) && n > 0 ? n : 0;
   } catch {
     return 0;
   }
 };
-const saveHints = (dayKey: string, n: number) => {
+const saveHints = (key: string, n: number) => {
   try {
-    window.localStorage.setItem(hintsKey(dayKey), String(n));
+    window.localStorage.setItem(hintsKey(key), String(n));
   } catch {
     // Best effort; the count still goes out with this session's solve.
   }
@@ -67,7 +70,7 @@ export const useCrease = () => {
         const data: InitResponse = await res.json();
         setInit(data);
         setShared(data.shared);
-        setHints(data.username ? data.hints : readHints(data.puzzle.dayKey));
+        setHints(data.username ? data.hints : readHints(data.key));
         if (data.result && data.stats) {
           setOutcome({ result: data.result, streak: data.streak, stats: data.stats, newFlair: null });
           setPhase('solved');
@@ -100,7 +103,7 @@ export const useCrease = () => {
         const res = await fetch('/api/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dayKey: init.puzzle.dayKey, folds }),
+          body: JSON.stringify({ key: init.key, folds }),
         });
         if (!res.ok) throw new Error(await readError(res));
         const data: SubmitResponse = await res.json();
@@ -142,9 +145,9 @@ export const useCrease = () => {
    */
   const countHint = useCallback(() => {
     if (!init || submitted.current || init.result) return;
-    const dayKey = init.puzzle.dayKey;
+    const key = init.key;
     setHints((n) => {
-      if (!init.username) saveHints(dayKey, n + 1);
+      if (!init.username) saveHints(key, n + 1);
       return n + 1;
     });
     if (!init.username) return;
@@ -190,6 +193,20 @@ export const useCrease = () => {
     return data.commentId;
   }, []);
 
+  /** Post a player-made challenge: their paper and their folds of it. */
+  const postChallenge = useCallback(async (paper: Paper, made: Fold[]): Promise<ChallengeResponse> => {
+    const request: ChallengeRequest = { paper, folds: made };
+    const res = await fetch('/api/challenge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    if (!res.ok) throw new Error(await readError(res));
+    const data: ChallengeResponse = await res.json();
+    setInit((prev) => (prev ? { ...prev, challengesLeft: data.challengesLeft } : prev));
+    return data;
+  }, []);
+
   return {
     init,
     phase,
@@ -210,5 +227,6 @@ export const useCrease = () => {
     hints,
     countHint,
     markSeen,
+    postChallenge,
   } as const;
 };

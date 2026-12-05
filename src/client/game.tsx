@@ -7,6 +7,7 @@ import { nextHint, replay, undersidePattern, type Fold, type Hint } from '../sha
 import { Board, type Offset } from './components/Board';
 import { PatternView } from './components/PatternView';
 import { Confetti } from './components/Confetti';
+import { Maker } from './components/Maker';
 import { ResultCard } from './components/ResultCard';
 import { Sheet3D } from './components/Sheet3D';
 import { Tutorial } from './components/Tutorial';
@@ -78,6 +79,8 @@ export const App = () => {
   // Brand-new players get a welcome box offering the tutorial.
   const welcome = !welcomeClosed && !seen.tutorial && !seen.coached;
   const [tutorial, setTutorial] = useState(false);
+  // "Make your own": fold this post's sheet into a new challenge.
+  const [making, setMaking] = useState(false);
   const closeTutorial = (finished: boolean) => {
     setTutorial(false);
     setWelcomeClosed(true);
@@ -172,7 +175,19 @@ export const App = () => {
 
   if (tutorial) return <Tutorial cellSize={cellSize} onClose={closeTutorial} />;
 
-  const { puzzle, username } = game.init;
+  const { puzzle, username, challenge } = game.init;
+  if (making) {
+    return (
+      <Maker
+        puzzle={puzzle}
+        cellSize={cellSize}
+        challengesLeft={game.init.challengesLeft}
+        onPost={game.postChallenge}
+        onClose={() => setMaking(false)}
+      />
+    );
+  }
+  const title = challenge ? 'Challenge' : `Crease #${puzzle.number}`;
   const share = async () => {
     try {
       await game.share();
@@ -187,7 +202,7 @@ export const App = () => {
       <header className="w-full max-w-sm flex items-start justify-between">
         <div>
           <h1 className="text-xl font-bold text-white flex items-center gap-2">
-            Crease #{puzzle.number}
+            {title}
             <button
               type="button"
               onClick={() => setTutorial(true)}
@@ -198,10 +213,16 @@ export const App = () => {
               ?
             </button>
           </h1>
+          {challenge && (
+            <p className="text-sm text-white/75">
+              by u/{challenge.author}
+              {challenge.featuredOn && <span className="text-[#ffd166]"> · ⭐ bonus</span>}
+            </p>
+          )}
           <p className="text-sm text-white/75">
             {game.phase === 'solved' ? `Par ${puzzle.par}` : `${game.folds.length} / par ${puzzle.par} folds`}
             {game.hints > 0 && game.phase !== 'solved' && ` · 💡 ${game.hints}`}
-            {!game.init.isToday && ' · archive'}
+            {!game.init.isToday && !challenge && ' · archive'}
           </p>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
             Paper back
@@ -255,12 +276,15 @@ export const App = () => {
 
       {game.phase === 'solved' && game.outcome && !celebrating ? (
         <ResultCard
-          number={puzzle.number}
+          title={challenge ? `u/${challenge.author}’s Crease challenge` : `Crease #${puzzle.number}`}
+          isChallenge={challenge !== null}
           outcome={game.outcome}
           shared={game.shared}
           canShare={username !== null}
           onShare={() => void share()}
           onPractice={game.practice}
+          bonus={game.init.bonus}
+          onMake={username && game.init.challengesLeft > 0 ? () => setMaking(true) : null}
         />
       ) : (
         <>

@@ -22,7 +22,7 @@
     "reddit": {
       "enable": true,
       "scope": "user",
-      "asUser": ["SUBMIT_COMMENT"]
+      "asUser": ["SUBMIT_POST", "SUBMIT_COMMENT"]
     }
   },
   "menu": {
@@ -33,6 +33,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-today"
+      },
+      {
+        "label": "Crease: feature the top challenge",
+        "description": "Make the top-voted player challenge of the last 7 days today's bonus puzzle",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/feature-challenge"
       }
     ]
   },

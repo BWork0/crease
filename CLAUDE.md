@@ -42,17 +42,22 @@ app uploaded and playtestable, not published).
 - `src/server/index.ts`: Hono app; `/api/*` and `/internal/{menu,triggers,scheduler}`.
 - `src/server/routes/api.ts`: `GET /api/init`, `POST /api/submit`, `POST /api/share`.
 - `src/server/core/puzzle.ts`: puzzle cache. `post.ts`: daily post creation.
-  `results.ts`: results, histogram, streaks, share claims.
+  `results.ts`: results, histogram, streaks, share claims. `challenge.ts`:
+  player-made challenges and the daily bonus pick.
 - `src/client/splash.tsx`: inline feed view (keep light): start sheet → goal,
   par, streak nudge, players today (`InitResponse.players`). `game.tsx`: expanded view.
 - `src/client/components/Board.tsx`: interaction + fold animation.
   `PatternView.tsx`: static grid. `ResultCard.tsx`: post-solve card.
 - `src/client/components/Tutorial.tsx`: first-visit practice round.
+  `Maker.tsx`: "Make your own challenge" (step 1 paper, step 2 fold).
+  `PaperEditor.tsx`: paintable 6×6 side (tap/drag swaps colors, arrows+Enter).
   `src/client/landing.ts`: `landingOffset` (where a folded sheet glides in from).
   `src/client/components/Sheet3D.tsx`: the 3D view.
 - `src/client/hooks/useCrease.ts`: game state, submit, share, peek, lastAction.
 - `src/client/index.css`: cutting-mat theme, fold/slide keyframes.
 - `tests/fold.test.ts`: engine and generator tests (imports `../src/shared/fold.ts`).
+  `tests/challenge.test.ts`: `checkChallenge` / `targetProblem`.
+  `tests/paper.test.ts`: maker paper (palettes, round trip, back mirroring).
   `tests/share.test.ts`: share text, emoji mapping, countdown helper.
 - `tools/preview/`: local preview harness (Vite config + `@devvit/web/client` mock).
 - `screenshots/`: latest UI screenshots (phone 390×844 @2x).
@@ -92,6 +97,11 @@ app uploaded and playtestable, not published).
   **Changing the generator changes every past/future puzzle**: bump the Redis
   cache prefix in `server/core/puzzle.ts` (now `crease:puzzle:v2:`).
 - `EPOCH_DAY = '2026-12-01'` is puzzle #1. Days are UTC `YYYY-MM-DD`.
+- `isReadableTarget` = `targetProblem(t) === null` (the reason in words, for
+  the maker). Keep the rules identical: the generator depends on them.
+- `checkChallenge(start, folds, taken)`: 2..`CHALLENGE_MAX_FOLDS` (5) legal
+  folds, readable goal, not one of `taken`, BFS par ≥ `CHALLENGE_MIN_PAR` (2).
+  Par is the shortest way, not the maker's fold count.
 
 ## Server behaviour
 
@@ -116,6 +126,32 @@ app uploaded and playtestable, not published).
   despite the schema text). If posting as the user fails it posts as the app,
   prefixed `u/name:`. One share per user/day. Restart `npm run dev` after
   editing devvit.json.
+- Player-made challenges (`core/challenge.ts`): after solving, "✏️ Make your
+  own challenge" (result card, logged in) opens `Maker`. Step 1 designs the
+  paper (`shared/paper.ts`): starts as the post's sheet; color set from
+  `MAKER_PALETTES` (first 4 = daily `PALETTES`, only append, only colors in
+  share.ts `KNOWN`), one-tap `PATTERNS` per side, painting, 🎲 `randomPaper`.
+  `Paper = { palette, front: 0/1[36], back: 0/1[36] }`; the back is edited
+  as "Flip over" shows it (`squareAt` mirrors x). Step 2 folds it freely; the
+  top view is the goal, par is worked out live. `POST /api/challenge {paper,
+  folds}`: `parsePaper` → `paperSheet` → `checkChallenge` (taken = the day's
+  goal / the post's goal, only when the paper is that sheet), refuses a
+  paper+goal already posted (`goals:{subreddit}`), max `MAX_CHALLENGES_PER_DAY` (3) per player per UTC day, and
+  posts a custom post with `postData: { challengeId }`, **as the user**
+  (`asUser: SUBMIT_POST` + `userGeneratedContent`, generated text only, no
+  free text), else as the app with "u/name’s" in the title.
+- Every route resolves the post with `loadPostPuzzle()`: `key` is the day for
+  daily posts and `challenge:{id}` for challenges. Results, histogram, hints
+  and shares are stored under `key`; `InitResponse.key` / `SubmitRequest.key`.
+  Challenge solves never extend streaks or award flair (`key !== today`).
+  A challenge's `puzzle.dayKey`/`number` are its sheet's day.
+- Bonus puzzle: the cron (after the daily post) calls `featureBonus(day)`:
+  the top-scoring (Reddit upvotes) challenge posted in the last 7 days that
+  was never a bonus (removed/deleted posts skipped, score ≥ 1). It is stored
+  once per day, announced with a stickied app comment on the daily post and
+  a comment on the challenge. `InitResponse.bonus` → result card "⭐ Bonus
+  puzzle" (navigateTo) and a splash line. Mod menu "Crease: feature the top
+  challenge" re-picks now (`force`).
 - Daily post: cron `1 0 * * *` (00:01 UTC) → `/internal/scheduler/daily-post`,
   plus `onAppInstall` trigger and the mod menu item "Crease: post today's
   puzzle". All go through `ensureDailyPost`, deduped with `hSetNX`.
@@ -124,7 +160,12 @@ app uploaded and playtestable, not published).
   `hist:{day}` (hash folds→count), `streak:{user}` (hash current/best/lastDay),
   `shared:{day}` (hash user→commentId), `flair:{subreddit}` (hash
   user→highest streak-flair tier handled), `hints:{day}` (hash user→hints
-  revealed before solving), `seen:{user}` (hash tutorial/coached → '1').
+  revealed before solving), `seen:{user}` (hash tutorial/coached → '1'),
+  `challenge:{id}` (JSON record incl. the maker's folds, never sent),
+  `challenges:{subreddit}` (zset id → createdAt), `made:{day}` (hash
+  user→challenges posted), `goals:{subreddit}` (hash paperKey|goal → id),
+  `bonus:{subreddit}` (hash day → id|'none'), `featured:{subreddit}` (hash
+  id → day). Challenge results use `results:challenge:{id}` etc.
 - Streak flair (`server/core/flair.ts`, tiers in `shared/flair.ts`): after a
   solve that extends today's streak, `awardStreakFlair` sets "Crease 🔥3/7/30"
   via `reddit.setUserFlair`, unless the player has other flair. Never throws;
@@ -221,6 +262,9 @@ app uploaded and playtestable, not published).
   positions on `getByRole('application')`: crease at `line*cell`, sides at
   cell centers (tap the middle cell's center on the other axis, not near a
   crease). Get the solution from `generatePuzzle(day).solution`. Add
-  `?day=YYYY-MM-DD` to the preview URL to load any day.
+  `?day=YYYY-MM-DD` to the preview URL to load any day, `&challenge=sample`
+  for the day's sample challenge (also the mock bonus), `&challenge=mine-1`
+  for the first one posted in the preview. The mock keeps state in memory:
+  restart it for a fresh run.
 - Git: branch `master`. End commit messages with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Commit only when asked.

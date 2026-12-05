@@ -420,7 +420,7 @@ export const foldsForDay = (dayKey: string): number =>
  * (cream plus a muted second tone); the front colors are saturated, so a
  * target always shows which cells are face-up and which were flipped.
  */
-const PALETTES: readonly string[][] = [
+export const PALETTES: readonly string[][] = [
   ['#f4ead9', '#d2b48c', '#e4572e', '#2e86ab'],
   ['#f4ead9', '#b9c4cc', '#3a7d44', '#f3a712'],
   ['#f4ead9', '#d2b48c', '#6c4ab6', '#ef767a'],
@@ -504,14 +504,64 @@ const motifCells = (motif: Motif, a: ColorId, b: ColorId): ColorId[] =>
  * paper (a back color, 0/1, and a front color, 2/3), so it is never just
  * "hide the front" or "fold nothing over".
  */
-export const isReadableTarget = (target: Pattern): boolean => {
-  if (target.w < MIN_TARGET_SIDE || target.h < MIN_TARGET_SIDE) return false;
+export const isReadableTarget = (target: Pattern): boolean => targetProblem(target) === null;
+
+/** Why a target is not readable (see `isReadableTarget`), in words for the player; null if it is. */
+export const targetProblem = (target: Pattern): string | null => {
+  if (target.w < MIN_TARGET_SIDE || target.h < MIN_TARGET_SIDE) return 'Too small: keep it at least 2×2';
+  if (!target.colors.some((c) => c <= 1)) return 'Fold some of the back over the front';
+  if (!target.colors.some((c) => c >= 2)) return 'Keep some of the front showing';
   const counts = new Map<ColorId, number>();
   for (const color of target.colors) counts.set(color, (counts.get(color) ?? 0) + 1);
   const top = Math.max(...counts.values());
-  const showsBack = target.colors.some((c) => c <= 1);
-  const showsFront = target.colors.some((c) => c >= 2);
-  return showsBack && showsFront && top / target.colors.length < MAX_COLOR_SHARE;
+  if (top / target.colors.length >= MAX_COLOR_SHARE) return 'Too much of one color';
+  return null;
+};
+
+export const samePattern = (a: Pattern, b: Pattern): boolean =>
+  a.w === b.w && a.h === b.h && a.colors.every((c, i) => c === b.colors[i]);
+
+// ---------------------------------------------------------------------------
+// Player-made challenges
+// ---------------------------------------------------------------------------
+
+/** A challenge takes this many folds at least (par 1 is no puzzle)... */
+export const CHALLENGE_MIN_PAR = 2;
+/** ...and the maker may fold at most this often (keeps the par search quick). */
+export const CHALLENGE_MAX_FOLDS = 5;
+
+export type ChallengeCheck =
+  | { ok: true; target: Pattern; par: number }
+  | { ok: false; reason: string };
+
+/**
+ * Whether folding `start` with `folds` makes a postable challenge: a
+ * readable goal (same rules as the daily puzzles), not one of `taken`
+ * (e.g. the day's own goal), and at least CHALLENGE_MIN_PAR folds by the
+ * shortest way. Par comes from the BFS, so a roundabout fold sequence still
+ * gets the true par. Used by the client (live feedback) and the server.
+ */
+export const checkChallenge = (
+  start: Sheet,
+  folds: readonly Fold[],
+  taken: readonly Pattern[] = []
+): ChallengeCheck => {
+  if (folds.length > CHALLENGE_MAX_FOLDS) return { ok: false, reason: `At most ${CHALLENGE_MAX_FOLDS} folds` };
+  if (folds.length < CHALLENGE_MIN_PAR) {
+    return { ok: false, reason: `Fold at least ${CHALLENGE_MIN_PAR} times` };
+  }
+  let sheet = start;
+  for (const fold of folds) {
+    if (!isLegalFold(sheet, fold)) return { ok: false, reason: 'Illegal fold' };
+    sheet = applyFold(sheet, fold);
+  }
+  const target = visiblePattern(sheet);
+  const problem = targetProblem(target);
+  if (problem) return { ok: false, reason: problem };
+  if (taken.some((t) => samePattern(t, target))) return { ok: false, reason: 'That is this puzzle’s goal: make a new one' };
+  const par = minFolds(start, target, folds.length) ?? folds.length;
+  if (par < CHALLENGE_MIN_PAR) return { ok: false, reason: 'Too easy: it takes just 1 fold' };
+  return { ok: true, target, par };
 };
 
 export type GeneratedPuzzle = { puzzle: Puzzle; solution: Fold[] };

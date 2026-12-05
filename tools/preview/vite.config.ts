@@ -5,6 +5,10 @@
  * Add ?day=2026-12-06 to the page URL (or set PREVIEW_DAY) to pick the puzzle
  * day; PREVIEW_LOGGED_OUT=1 hides the username; PREVIEW_EMPTY=1 starts every
  * day with no other players (the "be the first" feed card).
+ * Challenges: every day has a sample challenge by u/paper_crane as its bonus
+ * (PREVIEW_NO_BONUS=1 turns that off); `?challenge=<id>` opens a challenge
+ * post (`?challenge=sample` = the day's sample). Posted challenges live in
+ * memory and open at /splash.html?challenge=<id>.
  */
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -12,16 +16,30 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 import {
+  CHALLENGE_MAX_FOLDS,
+  checkChallenge,
   dayKeyOf,
   generatePuzzle,
   isDayKey,
+  legalFolds,
   matchesPattern,
   parseFold,
   replay,
+  seededRandom,
+  type Fold,
   type Puzzle,
 } from '../../src/shared/fold.ts';
-import type { HintResponse, InitResponse, Onboarding, PlayerResult, SubmitResponse } from '../../src/shared/api.ts';
+import type {
+  BonusInfo,
+  ChallengeResponse,
+  HintResponse,
+  InitResponse,
+  Onboarding,
+  PlayerResult,
+  SubmitResponse,
+} from '../../src/shared/api.ts';
 import { tierFor } from '../../src/shared/flair.ts';
+import { paperOf, paperSheet, parsePaper, samePaper } from '../../src/shared/paper.ts';
 
 const defaultDay = process.env.PREVIEW_DAY ?? dayKeyOf(new Date());
 const username = process.env.PREVIEW_LOGGED_OUT ? null : 'preview_user';
@@ -37,12 +55,13 @@ type DayState = {
   /** Hints revealed before solving (like the server's crease:hints:{day}). */
   hints: number;
 };
+/** By results key: the day, or "challenge:{id}". */
 const days = new Map<string, DayState>();
 
-const dayState = (day: string): DayState => {
+const dayState = (day: string, challengePuzzle?: Puzzle): DayState => {
   const existing = days.get(day);
   if (existing) return existing;
-  const { puzzle } = generatePuzzle(day);
+  const puzzle = challengePuzzle ?? generatePuzzle(day).puzzle;
   const state: DayState = {
     puzzle,
     histogram: process.env.PREVIEW_EMPTY
@@ -59,6 +78,56 @@ const dayState = (day: string): DayState => {
   };
   days.set(day, state);
   return state;
+};
+
+/** Player-made challenges: in memory, plus one sample per day (the bonus). */
+type MockChallenge = { id: string; author: string; puzzle: Puzzle; featuredOn: string | null };
+const challenges = new Map<string, MockChallenge>();
+let challengesMade = 0;
+
+/** A sample challenge on the day's sheet: random folds until one passes the checks with par 3. */
+const sampleChallenge = (day: string): MockChallenge => {
+  const id = `sample-${day}`;
+  const known = challenges.get(id);
+  if (known) return known;
+  const { puzzle } = generatePuzzle(day);
+  const rand = seededRandom(`preview-challenge:${day}`);
+  for (;;) {
+    const folds: Fold[] = [];
+    let sheet = puzzle.start;
+    for (let i = 0; i < 3; i++) {
+      const options = legalFolds(sheet);
+      const fold = options[Math.floor(rand() * options.length)];
+      if (!fold) break;
+      folds.push(fold);
+      sheet = replay(sheet, [fold]);
+    }
+    const check = checkChallenge(puzzle.start, folds, [puzzle.target]);
+    if (!check.ok || check.par < 3) continue;
+    const made: MockChallenge = {
+      id,
+      author: 'paper_crane',
+      puzzle: { ...puzzle, target: check.target, par: check.par },
+      featuredOn: day,
+    };
+    challenges.set(id, made);
+    return made;
+  }
+};
+
+const bonusFor = (day: string): BonusInfo | null => {
+  if (process.env.PREVIEW_NO_BONUS) return null;
+  const { id, author, puzzle } = sampleChallenge(day);
+  const { par, target, palette } = puzzle;
+  return { id, author, par, target, palette, url: `/splash.html?day=${day}&challenge=${id}` };
+};
+
+/** The page's `?challenge=<id>` (sent as the Referer), if it names one. */
+const requestChallenge = (req: IncomingMessage, day: string): MockChallenge | null => {
+  const referer = req.headers.referer;
+  const id = referer ? new URL(referer).searchParams.get('challenge') : null;
+  if (!id) return null;
+  return id === 'sample' ? sampleChallenge(day) : (challenges.get(id) ?? null);
 };
 
 /** The page's `?day=YYYY-MM-DD` (sent as the Referer), else PREVIEW_DAY or today. */
@@ -109,14 +178,21 @@ const mockApi = (): Plugin => ({
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       if (!req.url?.startsWith('/api/')) return next();
-      const day = dayState(requestDay(req));
+      const dayKey = requestDay(req);
+      const challenge = requestChallenge(req, dayKey);
+      const key = challenge ? `challenge:${challenge.id}` : dayKey;
+      const day = dayState(key, challenge?.puzzle);
       const { puzzle } = day;
       if (req.url === '/api/init') {
         const body: InitResponse = {
           type: 'init',
+          key,
           puzzle,
+          challenge: challenge ? { id: challenge.id, author: challenge.author, featuredOn: challenge.featuredOn } : null,
+          bonus: challenge ? null : bonusFor(dayKey),
+          challengesLeft: username ? Math.max(0, 3 - challengesMade) : 0,
           username,
-          isToday: true,
+          isToday: !challenge,
           result: day.result,
           streak: day.result ? streak : { ...streak, current: 3 },
           stats: day.result ? stats(day, day.result.folds) : null,
@@ -141,10 +217,10 @@ const mockApi = (): Plugin => ({
           day.result = { folds: valid.length, par: puzzle.par, solvedAt: Date.now(), hints: day.hints };
           day.histogram[day.result.folds] = (day.histogram[day.result.folds] ?? 0) + 1;
         }
-        // Like the server: the mock streak (4 days) earns the 3-day flair once.
-        const tier = tierFor(streak.current);
+        // Like the server: the mock streak (4 days) earns the 3-day flair once (daily puzzles only).
+        const tier = challenge ? null : tierFor(streak.current);
         const newFlair = tier && !flairAwarded ? tier.text : null;
-        flairAwarded = true;
+        if (tier) flairAwarded = true;
         const out: SubmitResponse = {
           type: 'submit',
           result: day.result,
@@ -167,6 +243,43 @@ const mockApi = (): Plugin => ({
         if (step !== 'tutorial' && step !== 'coached') return send(res, 400, { status: 'error', message: 'Unknown step' });
         seenBy(requestAccount(req))[step] = true;
         return send(res, 200, { type: 'onboarding', step });
+      }
+      if (req.url === '/api/challenge' && req.method === 'POST') {
+        if (!username) return send(res, 401, { status: 'error', message: 'Log in to post a challenge' });
+        if (challengesMade >= 3) return send(res, 429, { status: 'error', message: 'That’s 3 challenges today' });
+        const body = await readJson(req);
+        const raw = typeof body === 'object' && body ? Reflect.get(body, 'folds') : null;
+        const folds = Array.isArray(raw) && raw.length <= CHALLENGE_MAX_FOLDS ? raw.map(parseFold) : [null];
+        const valid = folds.flatMap((f) => (f ? [f] : []));
+        if (valid.length !== folds.length) return send(res, 400, { status: 'error', message: 'Invalid folds' });
+        const paper = parsePaper(typeof body === 'object' && body ? Reflect.get(body, 'paper') : null);
+        if (!paper) return send(res, 400, { status: 'error', message: 'Invalid paper' });
+        const { start, palette } = paperSheet(paper);
+        const daily = generatePuzzle(puzzle.dayKey).puzzle;
+        const taken = [daily, puzzle]
+          .filter((p) => {
+            const own = paperOf(p.start, p.palette);
+            return own !== null && samePaper(own, paper);
+          })
+          .map((p) => p.target);
+        const check = checkChallenge(start, valid, taken);
+        if (!check.ok) return send(res, 400, { status: 'error', message: check.reason });
+        challengesMade += 1;
+        const id = `mine-${challengesMade}`;
+        challenges.set(id, {
+          id,
+          author: username,
+          puzzle: { ...puzzle, palette, start, target: check.target, par: check.par },
+          featuredOn: null,
+        });
+        const out: ChallengeResponse = {
+          type: 'challenge',
+          id,
+          url: `/splash.html?day=${puzzle.dayKey}&challenge=${id}`,
+          par: check.par,
+          challengesLeft: 3 - challengesMade,
+        };
+        return send(res, 200, out);
       }
       if (req.url === '/api/share' && req.method === 'POST') {
         if (day.shared) return send(res, 409, { status: 'error', message: 'Already shared today' });

@@ -135,7 +135,19 @@ the official rules page before submitting.
       inside Reddit (device storage not kept). Now remembered per account on
       the server; anyone who has solved before skips both. Hints are counted
       on the server too (the client no longer reports a count).
-- [ ] Community puzzles (UGC): "fold your own", post as a challenge, top-voted becomes a bonus puzzle. Stretch only.
+- [x] Player-made puzzles (Dec 5): after solving, "✏️ Make your own
+      challenge". Step 1 designs the paper: 6 color sets, 12 one-tap
+      patterns for front and back, paint squares by tap/drag, 🎲 Surprise
+      me (starts as the day's sheet). Step 2 folds it into a new goal (2–5 folds, same
+      readability rules, par worked out live by the BFS). Posting creates a
+      challenge post as the player (3 per day, each goal once per sheet).
+      Solving one has its own histogram and share comment but no streak.
+      Each night the top-upvoted challenge of the last 7 days becomes the
+      ⭐ bonus puzzle: linked from the daily result card and feed card, with
+      a stickied comment on the daily post. Mods can re-pick it from the
+      subreddit menu. **Verify on Reddit**: posting as the user (needs
+      `asUser: SUBMIT_POST`; falls back to an app post), the bonus comment
+      sticky, and the cron pick at 00:01 UTC (01:01 Vienna).
 
 ### Submission day (Dec 7–8)
 

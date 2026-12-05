@@ -1,4 +1,5 @@
-import type { Fold, Puzzle } from './fold';
+import type { Fold, Pattern, Puzzle } from './fold';
+import type { Paper } from './paper';
 
 export type PlayerResult = {
   folds: number;
@@ -28,9 +29,42 @@ export type Stats = {
   betterThan: number;
 };
 
+/** A player-made puzzle's post: who made it and whether it was a daily bonus. */
+export type ChallengeInfo = {
+  id: string;
+  author: string;
+  /** Day it was the bonus puzzle (YYYY-MM-DD), else null. */
+  featuredOn: string | null;
+};
+
+/** The day's bonus: the top-voted recent challenge, linked from the daily post. */
+export type BonusInfo = {
+  id: string;
+  author: string;
+  par: number;
+  target: Pattern;
+  palette: string[];
+  /** The challenge post. */
+  url: string;
+};
+
+/** Challenges one player may post per UTC day. */
+export const MAX_CHALLENGES_PER_DAY = 3;
+
 export type InitResponse = {
   type: 'init';
+  /**
+   * What results, hints and shares are stored under: the day ("2026-12-06")
+   * for a daily post, "challenge:{id}" for a player-made one.
+   */
+  key: string;
   puzzle: Puzzle;
+  /** Set on a player-made puzzle's post. */
+  challenge: ChallengeInfo | null;
+  /** On a daily post: that day's bonus challenge, if one was picked. */
+  bonus: BonusInfo | null;
+  /** Challenges this player can still post today (0 when logged out). */
+  challengesLeft: number;
   username: string | null;
   isToday: boolean;
   result: PlayerResult | null;
@@ -47,8 +81,25 @@ export type InitResponse = {
 };
 
 export type SubmitRequest = {
-  dayKey: string;
+  /** `InitResponse.key`. */
+  key: string;
   folds: Fold[];
+};
+
+/** Post a new challenge: the player's paper (see shared/paper.ts) and folds of it. */
+export type ChallengeRequest = {
+  paper: Paper;
+  folds: Fold[];
+};
+
+export type ChallengeResponse = {
+  type: 'challenge';
+  id: string;
+  /** The new post. */
+  url: string;
+  par: number;
+  /** Challenges the player can still post today. */
+  challengesLeft: number;
 };
 
 export type SubmitResponse = {

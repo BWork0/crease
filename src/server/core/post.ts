@@ -16,6 +16,12 @@ const WEEKDAYS = [
 const dailyPostsKey = (subreddit: string) => `crease:posts:${subreddit}`;
 const PENDING = 'pending';
 
+/** The day's puzzle post in this subreddit, if it was created. */
+export const getDailyPostId = async (dayKey: string): Promise<string | null> => {
+  const postId = await redis.hGet(dailyPostsKey(context.subredditName), dayKey);
+  return postId && postId !== PENDING ? postId : null;
+};
+
 export type DailyPost = { postId: string | null; created: boolean };
 
 /**
