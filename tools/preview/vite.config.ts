@@ -20,7 +20,7 @@ import {
   replay,
   type Puzzle,
 } from '../../src/shared/fold.ts';
-import type { InitResponse, PlayerResult, SubmitResponse } from '../../src/shared/api.ts';
+import type { HintResponse, InitResponse, Onboarding, PlayerResult, SubmitResponse } from '../../src/shared/api.ts';
 import { tierFor } from '../../src/shared/flair.ts';
 
 const defaultDay = process.env.PREVIEW_DAY ?? dayKeyOf(new Date());
@@ -34,6 +34,8 @@ type DayState = {
   histogram: Record<string, number>;
   result: PlayerResult | null;
   shared: boolean;
+  /** Hints revealed before solving (like the server's crease:hints:{day}). */
+  hints: number;
 };
 const days = new Map<string, DayState>();
 
@@ -53,6 +55,7 @@ const dayState = (day: string): DayState => {
         },
     result: null,
     shared: false,
+    hints: 0,
   };
   days.set(day, state);
   return state;
@@ -63,6 +66,22 @@ const requestDay = (req: IncomingMessage): string => {
   const referer = req.headers.referer;
   const day = referer ? new URL(referer).searchParams.get('day') : null;
   return isDayKey(day) ? day : defaultDay;
+};
+
+/**
+ * First-visit steps remembered per "account", like the server's
+ * crease:seen:{user}. `?as=name` in the page address picks the account, so
+ * a test can be a brand-new player (default: preview_user).
+ */
+const seen = new Map<string, Onboarding>();
+const requestAccount = (req: IncomingMessage): string => {
+  const referer = req.headers.referer;
+  return (referer ? new URL(referer).searchParams.get('as') : null) ?? 'preview_user';
+};
+const seenBy = (account: string): Onboarding => {
+  const known = seen.get(account) ?? { tutorial: false, coached: false };
+  seen.set(account, known);
+  return known;
 };
 
 const stats = ({ histogram }: DayState, folds: number) => {
@@ -103,6 +122,8 @@ const mockApi = (): Plugin => ({
           stats: day.result ? stats(day, day.result.folds) : null,
           shared: day.shared,
           players: Object.values(day.histogram).reduce((n, c) => n + c, 0),
+          onboarding: username ? { ...seenBy(requestAccount(req)) } : { tutorial: false, coached: false },
+          hints: username ? day.hints : 0,
         };
         return send(res, 200, body);
       }
@@ -117,13 +138,7 @@ const mockApi = (): Plugin => ({
           return send(res, 400, { status: 'error', message: 'That does not match the target' });
         }
         if (!day.result) {
-          const hints = typeof body === 'object' && body ? Reflect.get(body, 'hints') : null;
-          day.result = {
-            folds: valid.length,
-            par: puzzle.par,
-            solvedAt: Date.now(),
-            hints: typeof hints === 'number' ? hints : null,
-          };
+          day.result = { folds: valid.length, par: puzzle.par, solvedAt: Date.now(), hints: day.hints };
           day.histogram[day.result.folds] = (day.histogram[day.result.folds] ?? 0) + 1;
         }
         // Like the server: the mock streak (4 days) earns the 3-day flair once.
@@ -138,6 +153,20 @@ const mockApi = (): Plugin => ({
           newFlair,
         };
         return send(res, 200, out);
+      }
+      if (req.url === '/api/hint' && req.method === 'POST') {
+        if (!username) return send(res, 401, { status: 'error', message: 'Log in to count hints' });
+        if (!day.result) day.hints += 1;
+        const out: HintResponse = { type: 'hint', hints: day.hints };
+        return send(res, 200, out);
+      }
+      if (req.url === '/api/onboarding' && req.method === 'POST') {
+        if (!username) return send(res, 401, { status: 'error', message: 'Log in to remember this' });
+        const body = await readJson(req);
+        const step = typeof body === 'object' && body ? Reflect.get(body, 'step') : null;
+        if (step !== 'tutorial' && step !== 'coached') return send(res, 400, { status: 'error', message: 'Unknown step' });
+        seenBy(requestAccount(req))[step] = true;
+        return send(res, 200, { type: 'onboarding', step });
       }
       if (req.url === '/api/share' && req.method === 'POST') {
         if (day.shared) return send(res, 409, { status: 'error', message: 'Already shared today' });

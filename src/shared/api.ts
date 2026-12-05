@@ -8,8 +8,11 @@ export type PlayerResult = {
   hints: number | null;
 };
 
-/** Most hints a submit may report (anything else is stored as unknown). */
-export const MAX_HINTS = 99;
+/** First-visit steps remembered per Reddit account (device storage is not kept reliably inside Reddit). */
+export type OnboardingStep = 'tutorial' | 'coached';
+export type Onboarding = { tutorial: boolean; coached: boolean };
+
+export type HintResponse = { type: 'hint'; hints: number };
 
 export type Streak = {
   current: number;
@@ -37,6 +40,10 @@ export type InitResponse = {
   shared: boolean;
   /** How many players have solved this day's puzzle (for the feed card). */
   players: number;
+  /** Tutorial offered / first-fold hand shown already (always true for returning players). */
+  onboarding: Onboarding;
+  /** Hints this player used on this day so far (counted on the server). */
+  hints: number;
 };
 
 export type SubmitRequest = {

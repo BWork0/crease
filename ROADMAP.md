@@ -131,6 +131,10 @@ the official rules page before submitting.
       ends "· 💡 N hints" / "· 🧠 no hints". The search now runs over each
       cell's top/bottom colors only: ~5× faster, same answers, same puzzles
       (checked 120 days against the old engine).
+- [x] Fix (Dec 5): welcome box and first-fold hand came back on every visit
+      inside Reddit (device storage not kept). Now remembered per account on
+      the server; anyone who has solved before skips both. Hints are counted
+      on the server too (the client no longer reports a count).
 - [ ] Community puzzles (UGC): "fold your own", post as a challenge, top-voted becomes a bonus puzzle. Stretch only.
 
 ### Submission day (Dec 7–8)

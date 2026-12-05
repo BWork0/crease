@@ -1,11 +1,12 @@
 import { Hono, type Context } from 'hono';
 import { context, reddit } from '@devvit/web/server';
-import {
-  MAX_HINTS,
-  type ErrorResponse,
-  type InitResponse,
-  type ShareResponse,
-  type SubmitResponse,
+import type {
+  ErrorResponse,
+  HintResponse,
+  InitResponse,
+  OnboardingStep,
+  ShareResponse,
+  SubmitResponse,
 } from '../../shared/api';
 import {
   dayKeyOf,
@@ -19,13 +20,17 @@ import { shareText } from '../../shared/share';
 import { awardStreakFlair } from '../core/flair';
 import { getPuzzle } from '../core/puzzle';
 import {
+  addHint,
   claimShare,
   confirmShare,
   countPlayers,
   getResult,
+  getHints,
+  getOnboarding,
   getStats,
   getStreak,
   hasShared,
+  markOnboarding,
   recordSolve,
 } from '../core/results';
 
@@ -60,6 +65,9 @@ api.get('/init', async (c) => {
     username && result ? hasShared(dayKey, username) : false,
     countPlayers(dayKey),
   ]);
+  const [onboarding, hints] = username
+    ? await Promise.all([getOnboarding(username, streak), getHints(dayKey, username)])
+    : [{ tutorial: false, coached: false }, 0];
 
   return c.json<InitResponse>({
     type: 'init',
@@ -71,6 +79,8 @@ api.get('/init', async (c) => {
     stats,
     shared,
     players,
+    onboarding,
+    hints,
   });
 });
 
@@ -83,13 +93,6 @@ api.post('/submit', async (c) => {
     typeof body === 'object' && body ? Reflect.get(body, 'dayKey') : null;
   const rawFolds: unknown =
     typeof body === 'object' && body ? Reflect.get(body, 'folds') : null;
-  // Hints are counted on the player's device; a bad value is stored as unknown.
-  const rawHints: unknown =
-    typeof body === 'object' && body ? Reflect.get(body, 'hints') : null;
-  const hints =
-    typeof rawHints === 'number' && Number.isInteger(rawHints) && rawHints >= 0 && rawHints <= MAX_HINTS
-      ? rawHints
-      : null;
 
   const postDay = postDayKey();
   if (dayKey !== postDay) return fail(c, 409, 'Puzzle changed, reload');
@@ -115,6 +118,8 @@ api.post('/submit', async (c) => {
   if (!solved) return fail(c, 400, 'That does not match the target');
 
   const today = dayKeyOf(new Date());
+  // Hints are counted here as they are revealed (/api/hint), not taken from the client.
+  const hints = await getHints(postDay, username);
   const outcome = await recordSolve({
     dayKey: postDay,
     today,
@@ -129,6 +134,26 @@ api.post('/submit', async (c) => {
       ? await awardStreakFlair(username, outcome.streak.current)
       : null;
   return c.json<SubmitResponse>({ type: 'submit', ...outcome, newFlair });
+});
+
+/** A hint was revealed: count it for this post's day. */
+api.post('/hint', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return fail(c, 401, 'Log in to count hints');
+  const hints = await addHint(postDayKey(), username);
+  return c.json<HintResponse>({ type: 'hint', hints });
+});
+
+/** The player skipped/finished the tutorial, or made a first fold. */
+api.post('/onboarding', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return fail(c, 401, 'Log in to remember this');
+  const body: unknown = await c.req.json().catch(() => null);
+  const raw: unknown = typeof body === 'object' && body ? Reflect.get(body, 'step') : null;
+  const step: OnboardingStep | null = raw === 'tutorial' || raw === 'coached' ? raw : null;
+  if (!step) return fail(c, 400, 'Unknown step');
+  await markOnboarding(username, step);
+  return c.json({ type: 'onboarding', step });
 });
 
 api.post('/share', async (c) => {

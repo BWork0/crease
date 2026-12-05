@@ -1,5 +1,5 @@
 import { redis } from '@devvit/web/server';
-import type { PlayerResult, Stats, Streak } from '../../shared/api';
+import type { Onboarding, OnboardingStep, PlayerResult, Stats, Streak } from '../../shared/api';
 import { addDays } from '../../shared/fold';
 
 /** Hash per day: username -> PlayerResult JSON. First solve counts. */
@@ -10,6 +10,31 @@ const histogramKey = (dayKey: string) => `crease:hist:${dayKey}`;
 const streakKey = (username: string) => `crease:streak:${username}`;
 /** Hash per day: username -> commentId, so each player shares once. */
 const sharesKey = (dayKey: string) => `crease:shared:${dayKey}`;
+/** Hash per day: username -> hints revealed before solving. */
+const hintsKey = (dayKey: string) => `crease:hints:${dayKey}`;
+/** Hash per user: tutorial / coached -> '1' once done. */
+const seenKey = (username: string) => `crease:seen:${username}`;
+
+/** Hints this player revealed on this day's puzzle. */
+export const getHints = async (dayKey: string, username: string): Promise<number> =>
+  Number((await redis.hGet(hintsKey(dayKey), username)) ?? 0) || 0;
+
+/** One more hint, unless the day is already solved (practice hints don't count). */
+export const addHint = async (dayKey: string, username: string): Promise<number> => {
+  if (await getResult(dayKey, username)) return getHints(dayKey, username);
+  return redis.hIncrBy(hintsKey(dayKey), username, 1);
+};
+
+/** Which first-visit steps to skip. Anyone who has solved before is not new. */
+export const getOnboarding = async (username: string, streak: Streak): Promise<Onboarding> => {
+  const seen = await redis.hGetAll(seenKey(username));
+  const returning = streak.best > 0;
+  return { tutorial: returning || seen.tutorial === '1', coached: returning || seen.coached === '1' };
+};
+
+export const markOnboarding = async (username: string, step: OnboardingStep): Promise<void> => {
+  await redis.hSet(seenKey(username), { [step]: '1' });
+};
 
 export const getResult = async (
   dayKey: string,

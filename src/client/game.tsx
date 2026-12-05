@@ -22,6 +22,12 @@ const goalCellSize = (w: number, h: number) =>
 /** How long the matched sheet stays on screen before the result card. */
 const CELEBRATE_MS = 1400;
 
+/**
+ * Device copies of the first-visit steps. Inside Reddit the device storage
+ * is not kept reliably, so for logged-in players the server remembers them
+ * (`InitResponse.onboarding`); these cover logged-out players and the
+ * preview.
+ */
 /** Set once the player has folded (no more first-visit hand hints). */
 const COACH_KEY = 'crease:coached';
 /** Set once the tutorial was finished or skipped (no more welcome box). */
@@ -51,23 +57,37 @@ export const App = () => {
   // Keyboard folds keep focus on the (remounted) board.
   const [keyboardFolding, setKeyboardFolding] = useState(false);
   // First visit: hand hints until the first fold, then one tip about the goal.
-  // Remembered once the player has folded, so later visits start clean.
-  const [firstVisit, setFirstVisit] = useState(() => !readFlag(COACH_KEY));
+  // "Seen" = this device remembers it, or the server does for this account
+  // (players who solved before always count as seen).
+  const [onDevice] = useState(() => ({ tutorial: readFlag(TUTORIAL_KEY), coached: readFlag(COACH_KEY) }));
+  const seen = {
+    tutorial: onDevice.tutorial || (game.init?.onboarding.tutorial ?? false),
+    coached: onDevice.coached || (game.init?.onboarding.coached ?? false),
+  };
+  const [tutorialDone, setTutorialDone] = useState(false);
+  const [welcomeClosed, setWelcomeClosed] = useState(false);
+  // Fixed for the visit: marking "coached" at the first fold must not cut off the tips after it.
+  const firstVisit = !seen.coached && !tutorialDone;
   const foldCount = game.folds.length;
+  const { markSeen } = game;
   useEffect(() => {
-    if (firstVisit && foldCount > 0) setFlag(COACH_KEY);
-  }, [firstVisit, foldCount]);
+    if (!firstVisit || foldCount !== 1) return;
+    setFlag(COACH_KEY);
+    markSeen('coached');
+  }, [firstVisit, foldCount, markSeen]);
   // Brand-new players get a welcome box offering the tutorial.
-  const [welcome, setWelcome] = useState(() => !readFlag(COACH_KEY) && !readFlag(TUTORIAL_KEY));
+  const welcome = !welcomeClosed && !seen.tutorial && !seen.coached;
   const [tutorial, setTutorial] = useState(false);
   const closeTutorial = (finished: boolean) => {
     setTutorial(false);
-    setWelcome(false);
+    setWelcomeClosed(true);
     setFlag(TUTORIAL_KEY);
+    markSeen('tutorial');
     if (finished) {
       // They have folded now: no hand hints on the real sheet.
       setFlag(COACH_KEY);
-      setFirstVisit(false);
+      markSeen('coached');
+      setTutorialDone(true);
     }
   };
   const coach = firstVisit && !game.solved && game.phase === 'playing';
@@ -319,12 +339,13 @@ export const App = () => {
       {welcome && game.phase === 'playing' && !game.solved && foldCount === 0 && (
         <Welcome
           onStart={() => {
-            setWelcome(false);
+            setWelcomeClosed(true);
             setTutorial(true);
           }}
           onSkip={() => {
-            setWelcome(false);
+            setWelcomeClosed(true);
             setFlag(TUTORIAL_KEY);
+            markSeen('tutorial');
           }}
         />
       )}

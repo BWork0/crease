@@ -100,10 +100,16 @@ app uploaded and playtestable, not published).
 - `/api/submit` validates folds (`parseFold`, max 20), **replays them
   server-side** and checks the target. Only the first solve per user/day counts
   (`hSetNX`). Only solving on the puzzle's own day extends the streak.
-- `/api/submit` also takes `hints` (0..`MAX_HINTS`, else stored as null);
-  `PlayerResult.hints` is null for results saved before hints existed
-  (`getResult` fills it in). `shareText` adds "· 💡 N hints" / "· 🧠 no
-  hints" to its first line (`hintsLabel`), nothing when null.
+- Hints are counted on the server: `POST /api/hint` → `addHint` (+1 unless the
+  day is already solved); `/api/submit` stores `getHints` in the result (the
+  client sends no count). `PlayerResult.hints` is null for results saved
+  before hints existed (`getResult` fills it in). `shareText` adds "· 💡 N
+  hints" / "· 🧠 no hints" to its first line (`hintsLabel`), nothing when null.
+- **Device storage (localStorage) is not kept reliably inside Reddit** (the
+  welcome box and hand came back on every visit, Dec 5). Anything that must
+  persist for a logged-in player goes in Redis: `POST /api/onboarding
+  {step: 'tutorial'|'coached'}` → `crease:seen:{user}`; `InitResponse.onboarding`
+  is true for both steps once `streak.best > 0` (solved before = not new).
 - `/api/share` posts a comment **as the user** (`runAs: 'USER'`). In 0.15.4
   this needs **`permissions.reddit.asUser: ["SUBMIT_COMMENT"]`** in devvit.json
   (`scope: "user"` alone fails with "UserActions plugin is not enabled",
@@ -117,7 +123,8 @@ app uploaded and playtestable, not published).
   `posts:{subreddit}` (hash day→postId), `results:{day}` (hash user→result),
   `hist:{day}` (hash folds→count), `streak:{user}` (hash current/best/lastDay),
   `shared:{day}` (hash user→commentId), `flair:{subreddit}` (hash
-  user→highest streak-flair tier handled).
+  user→highest streak-flair tier handled), `hints:{day}` (hash user→hints
+  revealed before solving), `seen:{user}` (hash tutorial/coached → '1').
 - Streak flair (`server/core/flair.ts`, tiers in `shared/flair.ts`): after a
   solve that extends today's streak, `awardStreakFlair` sets "Crease 🔥3/7/30"
   via `reddit.setUserFlair`, unless the player has other flair. Never throws;
@@ -150,7 +157,8 @@ app uploaded and playtestable, not published).
   `Board hintLine` (pulsing white dashed crease); level 2: `Board coach` =
   the fold (hand on line, then side); undo kind: idle text + Undo/Reset glow.
   Each reveal calls `countHint` (useCrease): counted only before the first
-  solve, saved in localStorage `crease:hints:{day}`, sent with the submit.
+  solve; logged in it POSTs `/api/hint` (the server total wins), logged out
+  it uses localStorage `crease:hints:{day}`.
   Hint text (`idleHint`) beats the keyboard "Arrow keys pick a line" text.
   The hint line and coach anchor are zero-size/SVG: in Playwright wait with
   `state: 'attached'`, not visible.
@@ -173,11 +181,13 @@ app uploaded and playtestable, not published).
   welcome box (`Welcome` in game.tsx) offers it when neither `crease:coached`
   nor `crease:tutorial` is set; the "?" next to the title replays it. Steps:
   front → Flip over → back → guided fold → "flap shows its back" → match the
-  goal → par. Off-track folds disable the board until Undo. Finishing sets
-  both flags; skipping sets only `crease:tutorial`. `Board coach` takes `true`
+  goal → par. Off-track folds disable the board until Undo. Finishing marks
+  both steps, skipping only `tutorial` (`markSeen` → server, plus the
+  localStorage copies for logged-out players); "seen" = device OR server. `Board coach` takes `true`
   (middle line) or a `Fold` (point at that line, then its lifted side).
   Browser tests must set `crease:tutorial` (or `crease:coached`) or the
-  welcome box covers the board.
+  welcome box covers the board. The preview mock remembers steps per
+  account: add `&as=<name>` to the URL to be a brand-new player.
 - First visit (no `crease:coached` in localStorage): `Board coach` shows a
   pulsing hand on the middle crease, then on a cell center beside it (never
   near another line, or tapping the hand would switch lines); after folds 1 and

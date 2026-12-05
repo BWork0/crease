@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ErrorResponse,
+  HintResponse,
   InitResponse,
+  OnboardingStep,
   ShareResponse,
   SubmitResponse,
 } from '../../shared/api';
@@ -16,7 +18,7 @@ export type Outcome = Omit<SubmitResponse, 'type'>;
 
 type Phase = 'loading' | 'error' | 'playing' | 'submitting' | 'solved';
 
-/** Hints used per puzzle day, kept on the device so a reload doesn't reset them. */
+/** Hints per day on this device: only for logged-out players (the server counts the rest). */
 const hintsKey = (dayKey: string) => `crease:hints:${dayKey}`;
 const readHints = (dayKey: string): number => {
   try {
@@ -65,7 +67,7 @@ export const useCrease = () => {
         const data: InitResponse = await res.json();
         setInit(data);
         setShared(data.shared);
-        setHints(readHints(data.puzzle.dayKey));
+        setHints(data.username ? data.hints : readHints(data.puzzle.dayKey));
         if (data.result && data.stats) {
           setOutcome({ result: data.result, streak: data.streak, stats: data.stats, newFlair: null });
           setPhase('solved');
@@ -98,7 +100,7 @@ export const useCrease = () => {
         const res = await fetch('/api/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dayKey: init.puzzle.dayKey, folds, hints }),
+          body: JSON.stringify({ dayKey: init.puzzle.dayKey, folds }),
         });
         if (!res.ok) throw new Error(await readError(res));
         const data: SubmitResponse = await res.json();
@@ -110,7 +112,7 @@ export const useCrease = () => {
       setPhase('solved');
     };
     void submit();
-  }, [solved, init, folds, hints]);
+  }, [solved, init, folds]);
 
   const fold = useCallback(
     (next: Fold) => {
@@ -134,15 +136,43 @@ export const useCrease = () => {
     setFolds([]);
   }, [phase]);
 
-  /** A hint was revealed. Only hints before the first solve count. */
+  /**
+   * A hint was revealed. Only hints before the first solve count. Logged in,
+   * the server counts it (and its total wins); logged out, this device does.
+   */
   const countHint = useCallback(() => {
     if (!init || submitted.current || init.result) return;
     const dayKey = init.puzzle.dayKey;
     setHints((n) => {
-      saveHints(dayKey, n + 1);
+      if (!init.username) saveHints(dayKey, n + 1);
       return n + 1;
     });
+    if (!init.username) return;
+    const send = async () => {
+      try {
+        const res = await fetch('/api/hint', { method: 'POST' });
+        if (!res.ok) return;
+        const data: HintResponse = await res.json();
+        setHints(data.hints);
+      } catch {
+        // Keep the local count on screen; the server keeps its own.
+      }
+    };
+    void send();
   }, [init]);
+
+  /** Remember a first-visit step for this Reddit account (logged-out: nothing to do). */
+  const markSeen = useCallback(
+    (step: OnboardingStep) => {
+      if (!init?.username) return;
+      void fetch('/api/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ step }),
+      }).catch(() => undefined);
+    },
+    [init]
+  );
 
   /** Replay an already-solved puzzle for fun; results are not re-recorded. */
   const practice = useCallback(() => {
@@ -179,5 +209,6 @@ export const useCrease = () => {
     share,
     hints,
     countHint,
+    markSeen,
   } as const;
 };
