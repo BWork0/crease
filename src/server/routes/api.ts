@@ -1,10 +1,11 @@
 import { Hono, type Context } from 'hono';
 import { context, reddit } from '@devvit/web/server';
-import type {
-  ErrorResponse,
-  InitResponse,
-  ShareResponse,
-  SubmitResponse,
+import {
+  MAX_HINTS,
+  type ErrorResponse,
+  type InitResponse,
+  type ShareResponse,
+  type SubmitResponse,
 } from '../../shared/api';
 import {
   dayKeyOf,
@@ -82,6 +83,13 @@ api.post('/submit', async (c) => {
     typeof body === 'object' && body ? Reflect.get(body, 'dayKey') : null;
   const rawFolds: unknown =
     typeof body === 'object' && body ? Reflect.get(body, 'folds') : null;
+  // Hints are counted on the player's device; a bad value is stored as unknown.
+  const rawHints: unknown =
+    typeof body === 'object' && body ? Reflect.get(body, 'hints') : null;
+  const hints =
+    typeof rawHints === 'number' && Number.isInteger(rawHints) && rawHints >= 0 && rawHints <= MAX_HINTS
+      ? rawHints
+      : null;
 
   const postDay = postDayKey();
   if (dayKey !== postDay) return fail(c, 409, 'Puzzle changed, reload');
@@ -113,6 +121,7 @@ api.post('/submit', async (c) => {
     username,
     folds: folds.length,
     par: puzzle.par,
+    hints,
   });
   // Only a solve that extends today's streak can earn a new flair tier.
   const newFlair =
@@ -141,6 +150,7 @@ api.post('/share', async (c) => {
     folds: result.folds,
     par: result.par,
     streak: streak.current,
+    hints: result.hints,
     target: puzzle.target,
     palette: puzzle.palette,
   });

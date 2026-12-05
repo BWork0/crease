@@ -4,7 +4,12 @@ export type PlayerResult = {
   folds: number;
   par: number;
   solvedAt: number;
+  /** Hints used before the solve; null for results saved before hints existed. */
+  hints: number | null;
 };
+
+/** Most hints a submit may report (anything else is stored as unknown). */
+export const MAX_HINTS = 99;
 
 export type Streak = {
   current: number;

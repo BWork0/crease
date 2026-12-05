@@ -117,7 +117,13 @@ const mockApi = (): Plugin => ({
           return send(res, 400, { status: 'error', message: 'That does not match the target' });
         }
         if (!day.result) {
-          day.result = { folds: valid.length, par: puzzle.par, solvedAt: Date.now() };
+          const hints = typeof body === 'object' && body ? Reflect.get(body, 'hints') : null;
+          day.result = {
+            folds: valid.length,
+            par: puzzle.par,
+            solvedAt: Date.now(),
+            hints: typeof hints === 'number' ? hints : null,
+          };
           day.histogram[day.result.folds] = (day.histogram[day.result.folds] ?? 0) + 1;
         }
         // Like the server: the mock streak (4 days) earns the 3-day flair once.

@@ -16,6 +16,24 @@ export type Outcome = Omit<SubmitResponse, 'type'>;
 
 type Phase = 'loading' | 'error' | 'playing' | 'submitting' | 'solved';
 
+/** Hints used per puzzle day, kept on the device so a reload doesn't reset them. */
+const hintsKey = (dayKey: string) => `crease:hints:${dayKey}`;
+const readHints = (dayKey: string): number => {
+  try {
+    const n = Number(window.localStorage.getItem(hintsKey(dayKey)));
+    return Number.isInteger(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+};
+const saveHints = (dayKey: string, n: number) => {
+  try {
+    window.localStorage.setItem(hintsKey(dayKey), String(n));
+  } catch {
+    // Best effort; the count still goes out with this session's solve.
+  }
+};
+
 const readError = async (res: Response): Promise<string> => {
   try {
     const body: ErrorResponse = await res.json();
@@ -36,6 +54,8 @@ export const useCrease = () => {
   /** Whether the latest change to `folds` was a new fold (drives the glide-in). */
   const [lastAction, setLastAction] = useState<'fold' | 'undo' | 'reset' | null>(null);
   const submitted = useRef(false);
+  /** Hints used on this day's puzzle before the first solve. */
+  const [hints, setHints] = useState(0);
 
   useEffect(() => {
     const load = async () => {
@@ -45,6 +65,7 @@ export const useCrease = () => {
         const data: InitResponse = await res.json();
         setInit(data);
         setShared(data.shared);
+        setHints(readHints(data.puzzle.dayKey));
         if (data.result && data.stats) {
           setOutcome({ result: data.result, streak: data.streak, stats: data.stats, newFlair: null });
           setPhase('solved');
@@ -77,7 +98,7 @@ export const useCrease = () => {
         const res = await fetch('/api/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dayKey: init.puzzle.dayKey, folds }),
+          body: JSON.stringify({ dayKey: init.puzzle.dayKey, folds, hints }),
         });
         if (!res.ok) throw new Error(await readError(res));
         const data: SubmitResponse = await res.json();
@@ -89,7 +110,7 @@ export const useCrease = () => {
       setPhase('solved');
     };
     void submit();
-  }, [solved, init, folds]);
+  }, [solved, init, folds, hints]);
 
   const fold = useCallback(
     (next: Fold) => {
@@ -112,6 +133,16 @@ export const useCrease = () => {
     setLastAction('reset');
     setFolds([]);
   }, [phase]);
+
+  /** A hint was revealed. Only hints before the first solve count. */
+  const countHint = useCallback(() => {
+    if (!init || submitted.current || init.result) return;
+    const dayKey = init.puzzle.dayKey;
+    setHints((n) => {
+      saveHints(dayKey, n + 1);
+      return n + 1;
+    });
+  }, [init]);
 
   /** Replay an already-solved puzzle for fun; results are not re-recorded. */
   const practice = useCallback(() => {
@@ -146,5 +177,7 @@ export const useCrease = () => {
     reset,
     practice,
     share,
+    hints,
+    countHint,
   } as const;
 };

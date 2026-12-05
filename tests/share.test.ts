@@ -45,7 +45,7 @@ describe('patternEmoji', () => {
 });
 
 describe('shareText', () => {
-  const base = { number: 4, folds: 4, par: 4, streak: 1, target: { w: 2, h: 1, colors: [0, 2] }, palette: ['#f4ead9', '#d2b48c', '#e4572e', '#2e86ab'] };
+  const base = { number: 4, folds: 4, par: 4, streak: 1, hints: null, target: { w: 2, h: 1, colors: [0, 2] }, palette: ['#f4ead9', '#d2b48c', '#e4572e', '#2e86ab'] };
 
   it('shows score and the goal, no streak line for a 1-day streak', () => {
     assert.equal(shareText(base), '**Crease #4** 📄 4 folds (⛳ par!)\n\n⬜🟥');
@@ -55,6 +55,13 @@ describe('shareText', () => {
     const text = shareText({ ...base, folds: 6, streak: 3 });
     assert.match(text, /6 folds \(\+2 over par\)/);
     assert.match(text, /🔥 3-day streak$/);
+  });
+
+  it('says how many hints were used, or nothing when unknown', () => {
+    assert.match(shareText({ ...base, hints: 0 }), /^\*\*Crease #4\*\* 📄 4 folds \(⛳ par!\) · 🧠 no hints\n/);
+    assert.match(shareText({ ...base, hints: 1 }), /· 💡 1 hint\n/);
+    assert.match(shareText({ ...base, hints: 3 }), /· 💡 3 hints\n/);
+    assert.doesNotMatch(shareText(base), /hint/);
   });
 
   it('breaks grid rows with two trailing spaces', () => {

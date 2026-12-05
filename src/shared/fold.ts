@@ -77,7 +77,7 @@ export const isLegalFold = (sheet: Sheet, fold: Fold): boolean => {
   return Number.isInteger(fold.line) && fold.line >= 1 && fold.line < size;
 };
 
-export const legalFolds = (sheet: Sheet): Fold[] => {
+export const legalFolds = (sheet: Pick<Sheet, 'w' | 'h'>): Fold[] => {
   const folds: Fold[] = [];
   for (let line = 1; line < sheet.w; line++) {
     folds.push({ side: 'left', line }, { side: 'right', line });
@@ -96,7 +96,7 @@ export const isFlapIndex = (fold: Fold, c: number): boolean =>
  * Where the folded sheet's first column (left/right) or row (top/bottom) sits,
  * in the old sheet's cells. Lets the UI keep the paper in place while it folds.
  */
-export const foldShift = (sheet: Sheet, fold: Fold): number => {
+export const foldShift = (sheet: Pick<Sheet, 'w' | 'h'>, fold: Fold): number => {
   const size = isVertical(fold.side) ? sheet.w : sheet.h;
   return fold.side === 'left' || fold.side === 'top'
     ? fold.line
@@ -172,12 +172,6 @@ export const matchesPattern =(sheet: Sheet, target: Pattern): boolean => {
   );
 };
 
-const sheetKey = (sheet: Sheet): string =>
-  `${sheet.w}x${sheet.h}:` +
-  sheet.cells
-    .map((stack) => stack.map((l) => `${l.up}${l.down}`).join(''))
-    .join('|');
-
 /**
  * Fewest folds that turn `start` into something that looks like `target`,
  * or null if it takes more than `maxDepth`. Breadth-first over sheet states.
@@ -186,28 +180,138 @@ export const minFolds = (
   start: Sheet,
   target: Pattern,
   maxDepth: number
-): number | null => {
-  if (matchesPattern(start, target)) return 0;
-  let frontier = [start];
-  const seen = new Set([sheetKey(start)]);
+): number | null => solvePath(start, target, maxDepth)?.length ?? null;
+
+/**
+ * What a search needs of a sheet: each cell's top color (what is seen) and
+ * bottom color (the underside). A fold only ever brings a stack's *bottom*
+ * face to the top (the flap turns over), so middle layers never show again,
+ * and sheets with the same tops and bottoms have the same futures. Searching
+ * over these merges look-alike sheets: same answers, far fewer states.
+ */
+type Faces = { w: number; h: number; top: ColorId[]; bottom: ColorId[] };
+
+const facesOf = (sheet: Sheet): Faces => ({
+  w: sheet.w,
+  h: sheet.h,
+  top: sheet.cells.map((stack) => stack[stack.length - 1]?.up ?? -1),
+  bottom: sheet.cells.map((stack) => stack[0]?.down ?? -1),
+});
+
+/** `applyFold` for faces: a flap shows its bottom on top; on bare table it keeps its top underneath. */
+const foldFaces = (f: Faces, fold: Fold): Faces => {
+  const vertical = isVertical(fold.side);
+  const size = vertical ? f.w : f.h;
+  const lo = foldShift(f, fold);
+  const newSize = Math.max(fold.line, size - fold.line);
+  const w = vertical ? newSize : f.w;
+  const h = vertical ? f.h : newSize;
+  const top: ColorId[] = Array.from({ length: w * h }, () => -1);
+  const bottom: ColorId[] = Array.from({ length: w * h }, () => -1);
+  for (const flapPass of [false, true]) {
+    for (let y = 0; y < f.h; y++) {
+      for (let x = 0; x < f.w; x++) {
+        const c = vertical ? x : y;
+        const flap = isFlapIndex(fold, c);
+        if (flap !== flapPass) continue;
+        const d = (flap ? 2 * fold.line - 1 - c : c) - lo;
+        const to = vertical ? y * w + d : d * w + x;
+        const from = y * f.w + x;
+        if (!flap) {
+          top[to] = f.top[from] ?? -1;
+          bottom[to] = f.bottom[from] ?? -1;
+        } else {
+          if (top[to] === -1) bottom[to] = f.top[from] ?? -1;
+          top[to] = f.bottom[from] ?? -1;
+        }
+      }
+    }
+  }
+  return { w, h, top, bottom };
+};
+
+const facesKey = (f: Faces): string => `${f.w}x${f.h}:${f.top.join(',')}/${f.bottom.join(',')}`;
+const facesMatch = (f: Faces, target: Pattern): boolean =>
+  f.w === target.w && f.h === target.h && f.top.every((c, i) => c === target.colors[i]);
+
+type SearchNode = { faces: Faces; fold: Fold | null; prev: SearchNode | null };
+
+/**
+ * Fewest folds that can shrink a side from `size` to `goal`: a fold leaves
+ * at least half (rounded up), so each fold at most halves it.
+ */
+const foldsToShrink = (size: number, goal: number): number => {
+  let folds = 0;
+  for (let s = size; s > goal; s = Math.ceil(s / 2)) folds++;
+  return folds;
+};
+
+/**
+ * A shortest fold sequence from `start` to `target` (BFS over `Faces`), or
+ * null if none is within maxDepth. Nodes link back to their parent, so the
+ * path is only built once, for the match.
+ */
+export const solvePath = (start: Sheet, target: Pattern, maxDepth: number): Fold[] | null => {
+  if (matchesPattern(start, target)) return [];
+  const pathTo = (node: SearchNode): Fold[] => {
+    const path: Fold[] = [];
+    for (let n: SearchNode | null = node; n?.fold; n = n.prev) path.unshift(n.fold);
+    return path;
+  };
+  const first = facesOf(start);
+  let frontier: SearchNode[] = [{ faces: first, fold: null, prev: null }];
+  const seen = new Set([facesKey(first)]);
   for (let depth = 1; depth <= maxDepth; depth++) {
     const remaining = maxDepth - depth;
-    const next: Sheet[] = [];
-    for (const sheet of frontier) {
-      for (const fold of legalFolds(sheet)) {
-        const n = applyFold(sheet, fold);
-        // Folds never grow a dimension, and each fold shrinks only one.
+    const next: SearchNode[] = [];
+    for (const node of frontier) {
+      for (const fold of legalFolds(node.faces)) {
+        const n = foldFaces(node.faces, fold);
+        // Folds never grow a side, and each fold at most halves one.
         if (n.w < target.w || n.h < target.h) continue;
-        if (matchesPattern(n, target)) return depth;
-        const dimsLeft = Number(n.w !== target.w) + Number(n.h !== target.h);
-        if (dimsLeft > remaining) continue;
-        const key = sheetKey(n);
+        if (facesMatch(n, target)) return pathTo({ faces: n, fold, prev: node });
+        if (foldsToShrink(n.w, target.w) + foldsToShrink(n.h, target.h) > remaining) continue;
+        const key = facesKey(n);
         if (seen.has(key)) continue;
         seen.add(key);
-        next.push(n);
+        next.push({ faces: n, fold, prev: node });
       }
     }
     frontier = next;
+  }
+  return null;
+};
+
+/** What a hint suggests: the next fold of a shortest way, or undoing first. */
+export type Hint = { kind: 'fold'; fold: Fold; left: number } | { kind: 'undo'; count: number };
+
+/**
+ * The hint for a player who made `folds` so far: the next fold of a shortest
+ * way to the target, if one finishes within `maxTotal` folds in all;
+ * otherwise how many folds to undo to get back on such a way. Null once the
+ * sheet matches. Works from any position, not just the day's solution.
+ */
+export const nextHint = (
+  start: Sheet,
+  folds: readonly Fold[],
+  target: Pattern,
+  maxTotal: number,
+  /** Optional cache of searches (per fold prefix), kept across calls. */
+  memo?: Map<string, Fold[] | null>
+): Hint | null => {
+  for (let undo = 0; undo <= folds.length; undo++) {
+    const done = folds.length - undo;
+    const key = `${maxTotal}:${JSON.stringify(folds.slice(0, done))}`;
+    const known = memo?.get(key);
+    const path =
+      known !== undefined
+        ? known
+        : solvePath(replay(start, folds.slice(0, done)), target, Math.max(0, maxTotal - done));
+    memo?.set(key, path);
+    if (!path) continue;
+    if (undo > 0) return { kind: 'undo', count: undo };
+    const [fold] = path;
+    return fold ? { kind: 'fold', fold, left: path.length } : null;
   }
   return null;
 };

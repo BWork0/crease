@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FLAIR_TIERS, nextTier } from '../../shared/flair';
 import { msUntilNextDay } from '../../shared/fold';
+import { hintsLabel } from '../../shared/share';
 import type { Outcome } from '../hooks/useCrease';
 
 type ResultCardProps = {
@@ -38,6 +39,11 @@ export const ResultCard = ({
         <p className="text-sm text-gray-600 dark:text-gray-300">
           par {result.par} · better than {stats.betterThan}% of {stats.players} folders
         </p>
+        {result.hints !== null && (
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            {result.hints === 0 ? '🧠 No hints' : hintsLabel(result.hints).replace('💡 ', '💡 Solved with ')}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-1">

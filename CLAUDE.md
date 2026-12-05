@@ -71,8 +71,15 @@ app uploaded and playtestable, not published).
   uses it to glide the sheet from where the paper landed back to center).
 - `visiblePattern` = top `up` colors; `undersidePattern` = bottom `down` colors,
   mirrored left↔right (what "Flip over" shows).
-- `minFolds` = BFS over full sheet states with pruning (dims never grow; each
-  fold shrinks one dim). Used for par.
+- `solvePath` = BFS for a shortest fold list; `minFolds` = its length (par).
+  It searches over `Faces` (each cell's top `up` and bottom `down` only): a
+  fold only brings a stack's bottom face to the top, so middle layers never
+  show again and look-alike sheets merge (~5× faster than full stacks, same
+  answers; `tests/hint.test.ts` checks against a full-stack search). Prunes
+  with `foldsToShrink` (a fold at most halves a side).
+- `nextHint(start, folds, target, maxTotal, memo?)`: next fold of a shortest
+  way from the player's current folds, if it finishes within `maxTotal`
+  (the client uses par + 2), else `{ kind: 'undo', count }`.
 - Generator: `generatePuzzle(dayKey)` is deterministic (seed `crease:${dayKey}`).
   6×6 sheet. Palette = `[back, back accent, front A, front B]`. Front = a
   structured motif (stripes, checks, rings, diagonals, cross, diamond,
@@ -93,6 +100,10 @@ app uploaded and playtestable, not published).
 - `/api/submit` validates folds (`parseFold`, max 20), **replays them
   server-side** and checks the target. Only the first solve per user/day counts
   (`hSetNX`). Only solving on the puzzle's own day extends the streak.
+- `/api/submit` also takes `hints` (0..`MAX_HINTS`, else stored as null);
+  `PlayerResult.hints` is null for results saved before hints existed
+  (`getResult` fills it in). `shareText` adds "· 💡 N hints" / "· 🧠 no
+  hints" to its first line (`hintsLabel`), nothing when null.
 - `/api/share` posts a comment **as the user** (`runAs: 'USER'`). In 0.15.4
   this needs **`permissions.reddit.asUser: ["SUBMIT_COMMENT"]`** in devvit.json
   (`scope: "user"` alone fails with "UserActions plugin is not enabled",
@@ -133,6 +144,16 @@ app uploaded and playtestable, not published).
   both halves. Fold = 420 ms 3D flip (`FOLD_MS`), then the Board remounts
   (`key={folds.length}`) and glides from `enterFrom` to center.
 - "Flip over" toggles the underside view (folding disabled while on).
+- Hints (`game.tsx`): 💡 Hint in the controls row. The search runs in a
+  `setTimeout` after "…" paints; results memoized per fold prefix. A hint is
+  tied to the exact `game.folds` array, so any fold/undo clears it. Level 1:
+  `Board hintLine` (pulsing white dashed crease); level 2: `Board coach` =
+  the fold (hand on line, then side); undo kind: idle text + Undo/Reset glow.
+  Each reveal calls `countHint` (useCrease): counted only before the first
+  solve, saved in localStorage `crease:hints:{day}`, sent with the submit.
+  Hint text (`idleHint`) beats the keyboard "Arrow keys pick a line" text.
+  The hint line and coach anchor are zero-size/SVG: in Playwright wait with
+  `state: 'attached'`, not visible.
 - 3D view (`components/Sheet3D.tsx`, angles in `view3d.ts`): the Flat | 3D
   switch (game header) swaps the Board for CSS 3D. `shared/layers.ts`
   `layout3d(start, folds)` follows every starting square through the folds

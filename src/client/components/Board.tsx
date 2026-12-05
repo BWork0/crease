@@ -43,6 +43,8 @@ type BoardProps = {
   idleHint?: string | undefined;
   /** The sheet matches the goal: pop it once and keep a yellow outline. */
   celebrate?: boolean;
+  /** A hint: this fold's crease pulses (the side is not shown). */
+  hintLine?: Fold | null;
   /** Focus the sheet on mount (the previous fold was made with the keyboard). */
   autoFocus?: boolean;
   onFold: (fold: Fold, via: 'pointer' | 'keyboard') => void;
@@ -94,6 +96,7 @@ export const Board = ({
   coach = false,
   idleHint,
   celebrate = false,
+  hintLine = null,
   autoFocus = false,
   onFold,
 }: BoardProps) => {
@@ -408,7 +411,7 @@ export const Board = ({
           ? crease.vertical
             ? 'Shift+→ or Shift+← folds a side over · Esc cancels'
             : 'Shift+↓ or Shift+↑ folds a side over · Esc cancels'
-          : 'Arrow keys pick a line'
+          : (idleHint ?? 'Arrow keys pick a line')
       : dragFold
         ? 'Let go to fold'
         : dragging
@@ -467,6 +470,21 @@ export const Board = ({
                 stroke="rgba(0,0,0,0.18)"
                 strokeDasharray="4 5"
               />
+            ))}
+          {hintLine &&
+            !peek &&
+            !folding &&
+            !(crease0 && crease0.vertical === isVertical(hintLine.side) && crease0.line === hintLine.line) &&
+            (isVertical(hintLine.side) ? (
+              <g strokeLinecap="round" className="hint-pulse" data-hint-line>
+                <line x1={hintLine.line * cellSize} x2={hintLine.line * cellSize} y1={-8} y2={height + 8} stroke="rgba(0,0,0,0.45)" strokeWidth={8} />
+                <line x1={hintLine.line * cellSize} x2={hintLine.line * cellSize} y1={-8} y2={height + 8} stroke="#ffffff" strokeWidth={4} strokeDasharray="10 6" />
+              </g>
+            ) : (
+              <g strokeLinecap="round" className="hint-pulse" data-hint-line>
+                <line y1={hintLine.line * cellSize} y2={hintLine.line * cellSize} x1={-8} x2={width + 8} stroke="rgba(0,0,0,0.45)" strokeWidth={8} />
+                <line y1={hintLine.line * cellSize} y2={hintLine.line * cellSize} x1={-8} x2={width + 8} stroke="#ffffff" strokeWidth={4} strokeDasharray="10 6" />
+              </g>
             ))}
           {crease0 &&
             (crease0.vertical ? (

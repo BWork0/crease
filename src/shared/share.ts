@@ -84,16 +84,23 @@ export type ShareInput = {
   folds: number;
   par: number;
   streak: number;
+  /** Hints used; null when unknown (older results), then nothing is said. */
+  hints: number | null;
   target: Pattern;
   palette: readonly string[];
 };
 
+/** "🧠 no hints", "💡 1 hint", "💡 3 hints". */
+export const hintsLabel = (hints: number): string =>
+  hints === 0 ? '🧠 no hints' : `💡 ${hints} ${hints === 1 ? 'hint' : 'hints'}`;
+
 /** Reddit markdown. Grid rows end in two spaces, a hard line break. */
-export const shareText = ({ number, folds, par, streak, target, palette }: ShareInput): string => {
+export const shareText = ({ number, folds, par, streak, hints, target, palette }: ShareInput): string => {
   const overPar = folds - par;
   const score = overPar <= 0 ? '⛳ par!' : `+${overPar} over par`;
+  const help = hints === null ? '' : ` · ${hintsLabel(hints)}`;
   const parts = [
-    `**Crease #${number}** 📄 ${folds} folds (${score})`,
+    `**Crease #${number}** 📄 ${folds} folds (${score})${help}`,
     patternEmoji(target, palette).join('  \n'),
   ];
   if (streak > 1) parts.push(`🔥 ${streak}-day streak`);

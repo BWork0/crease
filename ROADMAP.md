@@ -56,9 +56,9 @@ the official rules page before submitting.
       posts a comment as the user**. Verified Dec 4. Needed
       `permissions.reddit.asUser: ["SUBMIT_COMMENT"]` in devvit.json; share
       falls back to an app comment naming the player if posting as the user fails.
-- [ ] Confirm the scheduler creates the next day's post at 00:01 UTC (01:01
-      Vienna), with no duplicate posts. Crease #4 was made from the mod menu,
-      so this is still unproven: check for Crease #5 on the morning of Dec 5.
+- [x] Confirm the scheduler creates the next day's post at 00:01 UTC (01:01
+      Vienna), with no duplicate posts. Confirmed Dec 5: Crease #5 posted by
+      itself, only one.
 - [ ] Logged-out view: playable, and "Log in to save" shows.
 - [x] Check server logs (`devvit logs`) for errors. Only error was the share
       one above (fixed). Note: `devvit logs --since` showed no past lines, so
@@ -122,6 +122,15 @@ the official rules page before submitting.
       fold showed through the gap; now flat parts stay in one plane and every
       folded edge is a closed, rounded bend (`shared/layers.ts`, tested
       against the engine).
+- [x] Hints (Dec 5): 💡 Hint button until solved. 1st press: the next
+      crease glows; 2nd: the hand shows the side; after dead-end folds: "tap
+      Undo N times" / "tap Reset". Worked out from the player's own folds
+      (`nextHint`, shortest way within par + 2). Count kept per day on the
+      device, sent with the solve, stored in the result; result card says
+      "💡 Solved with N hints" / "🧠 No hints", the share comment's first line
+      ends "· 💡 N hints" / "· 🧠 no hints". The search now runs over each
+      cell's top/bottom colors only: ~5× faster, same answers, same puzzles
+      (checked 120 days against the old engine).
 - [ ] Community puzzles (UGC): "fold your own", post as a challenge, top-voted becomes a bonus puzzle. Stretch only.
 
 ### Submission day (Dec 7–8)

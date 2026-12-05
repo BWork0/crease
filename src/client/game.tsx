@@ -1,9 +1,9 @@
 import './index.css';
 
-import { StrictMode, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { StrictMode, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showToast } from '@devvit/web/client';
-import { replay, undersidePattern, type Fold } from '../shared/fold';
+import { nextHint, replay, undersidePattern, type Fold, type Hint } from '../shared/fold';
 import { Board, type Offset } from './components/Board';
 import { PatternView } from './components/PatternView';
 import { Confetti } from './components/Confetti';
@@ -82,6 +82,45 @@ export const App = () => {
   const celebrating = game.solved && celebratedFolds !== game.folds;
   // Saving or saved: the controls would do nothing, so show them disabled.
   const locked = game.phase !== 'playing';
+  // Hints: worked out from the current folds; 1st press shows the line,
+  // 2nd the side. Tied to this exact fold list, so any change clears it.
+  const [hint, setHint] = useState<{ folds: Fold[]; level: 1 | 2; result: Hint | null } | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const hintMemo = useRef(new Map<string, Fold[] | null>());
+  const activeHint = hint && hint.folds === game.folds && !game.solved ? hint : null;
+  const hintFold = activeHint?.result?.kind === 'fold' ? activeHint.result.fold : null;
+  const hintUndo = activeHint?.result?.kind === 'undo' ? activeHint.result.count : 0;
+  const canHint =
+    game.phase === 'playing' && !game.solved && !thinking && !(activeHint && (activeHint.level === 2 || !hintFold));
+  const askHint = () => {
+    if (!game.init || !canHint) return;
+    setThreeD(false);
+    game.setPeek(false);
+    if (activeHint) {
+      setHint({ ...activeHint, level: 2 });
+      game.countHint();
+      return;
+    }
+    const { start, target, par } = game.init.puzzle;
+    const folds = game.folds;
+    setThinking(true);
+    // Let "Thinking…" paint before the search (up to a few hundred ms).
+    window.setTimeout(() => {
+      const result = nextHint(start, folds, target, par + 2, hintMemo.current);
+      setHint({ folds, level: 1, result });
+      setThinking(false);
+      if (result) game.countHint();
+    }, 30);
+  };
+  const hintText =
+    hintUndo > 0
+      ? hintUndo === game.folds.length
+        ? '💡 Not this way: tap Reset to start over'
+        : `💡 Not this way: tap Undo ${hintUndo === 1 ? 'once' : `${hintUndo} times`}`
+      : hintFold && activeHint?.level === 1
+        ? '💡 Fold along the glowing line'
+        : undefined;
+
   // 3D view: look at the folded stack from any side. Folding stays flat.
   const [threeD, setThreeD] = useState(false);
   const [view3d, setView3d] = useState<View3D>(DEFAULT_VIEW);
@@ -141,6 +180,7 @@ export const App = () => {
           </h1>
           <p className="text-sm text-white/75">
             {game.phase === 'solved' ? `Par ${puzzle.par}` : `${game.folds.length} / par ${puzzle.par} folds`}
+            {game.hints > 0 && game.phase !== 'solved' && ` · 💡 ${game.hints}`}
             {!game.init.isToday && ' · archive'}
           </p>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-white/75">
@@ -229,13 +269,15 @@ export const App = () => {
               cellSize={cellSize}
               peek={game.peek}
               enterFrom={enterFrom}
-              coach={coach && foldCount === 0}
+              coach={activeHint?.level === 2 && hintFold ? hintFold : coach && foldCount === 0}
+              hintLine={activeHint?.level === 1 ? hintFold : null}
               idleHint={
-                tip === 'goal'
+                hintText ??
+                (tip === 'goal'
                   ? `Now match “Make this” ↗\uFE0E · par ${puzzle.par}`
                   : tip === 'back'
                     ? 'Folded parts show the paper’s back ↖\uFE0E'
-                    : undefined
+                    : undefined)
               }
               disabled={game.phase !== 'playing' || game.solved}
               celebrate={game.solved}
@@ -254,12 +296,23 @@ export const App = () => {
             </p>
           )}
           {game.phase === 'solved' && game.error && <p className="text-sm text-amber-200">{game.error}</p>}
-          <div className="flex gap-3 pb-2">
-            <ControlButton onClick={game.undo} disabled={locked || game.folds.length === 0}>Undo</ControlButton>
+          <div className="flex gap-2 pb-2">
+            <ControlButton onClick={game.undo} disabled={locked || game.folds.length === 0} glow={hintUndo > 0 && hintUndo < game.folds.length}>
+              Undo
+            </ControlButton>
             <ControlButton onClick={() => game.setPeek(!game.peek)} disabled={locked} active={game.peek}>
               {game.peek ? 'Flip back' : 'Flip over'}
             </ControlButton>
-            <ControlButton onClick={game.reset} disabled={locked || game.folds.length === 0}>Reset</ControlButton>
+            <ControlButton onClick={game.reset} disabled={locked || game.folds.length === 0} glow={hintUndo > 0 && hintUndo === game.folds.length}>
+              Reset
+            </ControlButton>
+            <ControlButton
+              onClick={askHint}
+              disabled={locked || !canHint}
+              label={activeHint?.level === 1 && hintFold ? 'Hint: show the side' : 'Hint'}
+            >
+              {thinking ? '…' : activeHint?.level === 1 && hintFold ? '💡 Side' : '💡 Hint'}
+            </ControlButton>
           </div>
         </>
       )}
@@ -325,18 +378,26 @@ const ControlButton = ({
   onClick,
   disabled,
   active = false,
+  glow = false,
+  label,
   children,
 }: {
   onClick: () => void;
   disabled: boolean;
   active?: boolean;
+  /** Pulse to draw the eye (a hint points at this button). */
+  glow?: boolean;
+  /** Accessible name, when the visible text is an emoji or "…". */
+  label?: string;
   children: ReactNode;
 }) => (
   <button
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className={`rounded-full border px-5 py-2 text-white disabled:opacity-35 cursor-pointer transition-colors ${
+    aria-label={label}
+    style={glow ? { animation: 'goal-glow 1.2s ease-in-out infinite' } : undefined}
+    className={`rounded-full border px-3 py-2 text-white disabled:opacity-35 cursor-pointer transition-colors whitespace-nowrap ${
       active ? 'bg-white/20 border-white' : 'border-white/45 hover:bg-white/10'
     }`}
   >

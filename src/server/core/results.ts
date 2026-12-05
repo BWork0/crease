@@ -18,7 +18,8 @@ export const getResult = async (
   const raw = await redis.hGet(resultsKey(dayKey), username);
   if (!raw) return null;
   const parsed: PlayerResult = JSON.parse(raw);
-  return parsed;
+  // Results saved before hints existed have no count.
+  return { ...parsed, hints: typeof parsed.hints === 'number' ? parsed.hints : null };
 };
 
 /** Number of players who solved the day's puzzle. */
@@ -109,9 +110,10 @@ export const recordSolve = async (opts: {
   username: string;
   folds: number;
   par: number;
+  hints: number | null;
 }): Promise<RecordOutcome> => {
-  const { dayKey, today, username, folds, par } = opts;
-  const fresh: PlayerResult = { folds, par, solvedAt: Date.now() };
+  const { dayKey, today, username, folds, par, hints } = opts;
+  const fresh: PlayerResult = { folds, par, solvedAt: Date.now(), hints };
   const isFirst = await redis.hSetNX(
     resultsKey(dayKey),
     username,
