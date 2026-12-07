@@ -31,6 +31,7 @@ import {
   type Paper,
   type PaperSide,
 } from '../../shared/paper';
+import { challengeTitle } from '../../shared/share';
 import { fitCell, useSize } from '../fit';
 import { FitBox } from './FitBox';
 import { landingOffset } from '../landing';
@@ -43,6 +44,8 @@ type MakerProps = {
   /** The post's puzzle: its sheet is where the paper starts; its goal can't be reused on it. */
   puzzle: Puzzle;
   challengesLeft: number;
+  /** Shown on the post button's note: the challenge is posted from this account. */
+  username: string;
   onPost: (paper: Paper, folds: Fold[]) => Promise<ChallengeResponse>;
   onClose: () => void;
 };
@@ -66,6 +69,7 @@ const blankPaper = (): Paper => ({
 export const Maker = ({
   puzzle,
   challengesLeft,
+  username,
   onPost,
   onClose,
 }: MakerProps) => {
@@ -567,7 +571,7 @@ export const Maker = ({
           </div>
           <p className="text-xs text-ink/70 -mt-1 pb-1">
             {challengesLeft > 0
-              ? `Posts to this subreddit as you · ${challengesLeft} of ${MAX_CHALLENGES_PER_DAY} left today`
+              ? `Posts “${check?.ok ? challengeTitle(check.par) : 'Crease challenge'}” to this subreddit from your account u/${username} · ${challengesLeft} of ${MAX_CHALLENGES_PER_DAY} left today`
               : `That’s ${MAX_CHALLENGES_PER_DAY} challenges today: come back tomorrow`}
           </p>
         </div>

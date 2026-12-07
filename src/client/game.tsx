@@ -18,6 +18,7 @@ import {
   type Fold,
   type Hint,
 } from '../shared/fold';
+import { shareText } from '../shared/share';
 import { Board, type Offset } from './components/Board';
 import { PatternView } from './components/PatternView';
 import { Confetti } from './components/Confetti';
@@ -230,11 +231,12 @@ export const App = () => {
   if (tutorial) return <Tutorial onClose={closeTutorial} />;
 
   const { puzzle, username, challenge } = game.init;
-  if (making) {
+  if (making && username) {
     return (
       <Maker
         puzzle={puzzle}
         challengesLeft={game.init.challengesLeft}
+        username={username}
         onPost={game.postChallenge}
         onClose={() => setMaking(false)}
       />
@@ -244,7 +246,7 @@ export const App = () => {
   const share = async () => {
     try {
       await game.share();
-      showToast('Posted to the comments');
+      showToast('Posted under the Results comment');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not share');
     }
@@ -283,7 +285,19 @@ export const App = () => {
               isChallenge={challenge !== null}
               outcome={game.outcome}
               shared={game.shared}
-              canShare={username !== null}
+              username={username}
+              shareText={shareText({
+                number: puzzle.number,
+                ...(challenge
+                  ? { title: `u/${challenge.author}’s Crease challenge` }
+                  : {}),
+                folds: game.outcome.result.folds,
+                par: game.outcome.result.par,
+                streak: game.outcome.streak.current,
+                hints: game.outcome.result.hints,
+                target: puzzle.target,
+                palette: puzzle.palette,
+              })}
               onShare={() => void share()}
               onPractice={game.practice}
               bonus={game.init.bonus}

@@ -1,6 +1,7 @@
 import { context, reddit, redis } from '@devvit/web/server';
 import { puzzleNumber } from '../../shared/fold';
 import { getPuzzle } from './puzzle';
+import { ensureResultsThread } from './thread';
 
 const WEEKDAYS = [
   'Sunday',
@@ -48,6 +49,10 @@ export const ensureDailyPost = async (dayKey: string): Promise<DailyPost> => {
       },
     });
     await redis.hSet(key, { [dayKey]: post.id });
+    // The pinned comment that shared results reply to (else made at the first share).
+    await ensureResultsThread(dayKey, post.id).catch((error: unknown) =>
+      console.error(`daily post ${dayKey}: could not post the results comment`, error)
+    );
     return { postId: post.id, created: true };
   } catch (error) {
     await redis.hDel(key, [dayKey]);

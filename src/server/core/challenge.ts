@@ -4,6 +4,9 @@ import { MAX_CHALLENGES_PER_DAY, type BonusInfo, type ChallengeInfo } from '../.
 import { puzzleNumber, type Fold, type Pattern, type Puzzle } from '../../shared/fold';
 import { paperKey, paperSheet, type Paper } from '../../shared/paper';
 import { getDailyPostId } from './post';
+import { deletePuzzleData } from './results';
+import { challengeTitle } from '../../shared/share';
+import { announceInThread, dropThread, ensureResultsThread } from './thread';
 
 /**
  * Player-made puzzles ("challenges"). A player designs a sheet (colors,
@@ -36,6 +39,13 @@ const goalsKey = (subreddit: string) => `crease:goals:${subreddit}`;
 const bonusKey = (subreddit: string) => `crease:bonus:${subreddit}`;
 /** Hash per subreddit: challenge id -> day it was the bonus. */
 const featuredKey = (subreddit: string) => `crease:featured:${subreddit}`;
+/** Hash per subreddit: post id -> challenge id, to clean up when a post is deleted. */
+const postsKey = (subreddit: string) => `crease:challenge-posts:${subreddit}`;
+
+/** Stands in for the maker's name once their account is deleted. */
+export const DELETED_AUTHOR = '[deleted]';
+/** `made:{day}` only matters on its own day. */
+const MADE_TTL_S = 2 * 86_400;
 
 const NONE = 'none';
 const PENDING = 'pending';
@@ -118,7 +128,7 @@ export const createChallenge = async (opts: {
     const textFallback = { text: `${about} Open on new Reddit or in the app to play.` };
     const post = await reddit
       .submitCustomPost({
-        title: `Crease challenge · par ${par}: can you fold this?`,
+        title: challengeTitle(par),
         postData,
         textFallback,
         runAs: 'USER',
@@ -137,7 +147,12 @@ export const createChallenge = async (opts: {
     await saveChallenge(done);
     await redis.hSet(goals, { [goal]: done.id });
     await redis.zAdd(challengesKey(subreddit), { member: done.id, score: done.createdAt });
+    await redis.hSet(postsKey(subreddit), { [post.id]: done.id });
+    await ensureResultsThread(challengeResultsKey(done.id), post.id).catch((error: unknown) =>
+      console.error(`challenge ${done.id}: could not post the results comment`, error)
+    );
     const made = await redis.hIncrBy(madeKey(today), username, 1);
+    await redis.expire(madeKey(today), MADE_TTL_S);
     console.log(`challenge ${done.id} by u/${username}: ${post.id} (par ${par})`);
     return { ok: true, record: done, challengesLeft: Math.max(0, MAX_CHALLENGES_PER_DAY - made) };
   } catch (error) {
@@ -229,18 +244,10 @@ const announceBonus = async (dayKey: string, bonus: ChallengeRecord) => {
   const number = puzzleNumber(dayKey);
   const dailyPostId = await getDailyPostId(dayKey);
   if (isT3(dailyPostId) && bonus.url) {
-    try {
-      const comment = await reddit.submitComment({
-        id: dailyPostId,
-        runAs: 'APP',
-        text:
-          `⭐ **Bonus puzzle:** u/${bonus.author}’s challenge, par ${bonus.puzzle.par}. [Fold it here](${bonus.url}).\n\n` +
-          'Make your own from the result screen: the top-voted challenge becomes a bonus puzzle.',
-      });
-      await comment.distinguish(true).catch(() => undefined);
-    } catch (error) {
-      console.error(`bonus ${dayKey}: could not comment on the daily post`, error);
-    }
+    // One pinned comment per post: the bonus goes into the results comment.
+    await announceInThread(dayKey, dailyPostId, { author: bonus.author, par: bonus.puzzle.par, url: bonus.url }).catch(
+      (error: unknown) => console.error(`bonus ${dayKey}: could not announce it on the daily post`, error)
+    );
   }
   if (isT3(bonus.postId)) {
     await reddit
@@ -251,4 +258,77 @@ const announceBonus = async (dayKey: string, bonus: ChallengeRecord) => {
       })
       .catch((error: unknown) => console.error(`bonus ${dayKey}: could not comment on the challenge`, error));
   }
+};
+
+/**
+ * Delete a challenge and everything stored for it: the record (sheet, goal,
+ * the maker's name and folds), its results, hints, shares and fold counts.
+ */
+const deleteChallenge = async (id: string): Promise<void> => {
+  const subreddit = context.subredditName;
+  const record = await getChallenge(id);
+  const goals = await redis.hGetAll(goalsKey(subreddit));
+  const goalFields = Object.keys(goals).filter((goal) => goals[goal] === id);
+  if (goalFields.length > 0) await redis.hDel(goalsKey(subreddit), goalFields);
+  if (record?.postId) await redis.hDel(postsKey(subreddit), [record.postId]);
+  await redis.zRem(challengesKey(subreddit), [id]);
+  await redis.hDel(featuredKey(subreddit), [id]);
+  await deletePuzzleData(challengeResultsKey(id));
+  await dropThread(challengeResultsKey(id));
+  await redis.del(challengeKey(id));
+  console.log(`challenge ${id}: deleted with its post`);
+};
+
+/** Its id, if `postId` is a challenge post (older ones are looked up in the list). */
+const challengeOfPost = async (postId: string): Promise<string | null> => {
+  const subreddit = context.subredditName;
+  const id = await redis.hGet(postsKey(subreddit), postId);
+  if (id) return id;
+  for (const { member } of await redis.zRange(challengesKey(subreddit), 0, -1)) {
+    if ((await getChallenge(member))?.postId === postId) return member;
+  }
+  return null;
+};
+
+/** PostDelete trigger: a deleted challenge post takes its stored data with it. */
+export const onPostDeleted = async (postId: string): Promise<void> => {
+  const id = await challengeOfPost(postId);
+  if (id) await deleteChallenge(id);
+};
+
+/**
+ * Nightly (cron): delete challenges whose post was deleted (in case a
+ * trigger was missed) and replace the maker's name with DELETED_AUTHOR once
+ * their account is deleted. Posts removed by mods are kept (they can be
+ * approved again).
+ */
+export const sweepChallenges = async (): Promise<{ deleted: number; scrubbed: number }> => {
+  let deleted = 0;
+  let scrubbed = 0;
+  for (const { member: id } of await redis.zRange(challengesKey(context.subredditName), 0, -1)) {
+    const record = await getChallenge(id);
+    // No post yet: a failed post (or one being posted right now: leave it an hour).
+    if (!record || (!isT3(record.postId) && Date.now() - record.createdAt > 3_600_000)) {
+      await deleteChallenge(id);
+      deleted++;
+      continue;
+    }
+    if (!isT3(record.postId)) continue;
+    const post = await reddit.getPostById(record.postId).catch(() => null);
+    if (!post) continue; // Unknown (API error): try again tomorrow.
+    if (post.removedByCategory === 'deleted') {
+      await deleteChallenge(id);
+      deleted++;
+      continue;
+    }
+    if (record.author === DELETED_AUTHOR) continue;
+    const accountGone =
+      post.authorName === DELETED_AUTHOR ||
+      (await reddit.getUserByUsername(record.author).then((user) => !user, () => false));
+    if (accountGone) {
+      await saveChallenge({ ...record, author: DELETED_AUTHOR });
+      scrubbed++;
+    }
+  }
+  return { deleted, scrubbed };
 };

@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { context, reddit } from '@devvit/web/server';
+import { isT3 } from '@devvit/web/shared';
 import type {
   ChallengeResponse,
   ErrorResponse,
@@ -33,6 +34,7 @@ import {
 } from '../core/challenge';
 import { awardStreakFlair } from '../core/flair';
 import { getPuzzle } from '../core/puzzle';
+import { ensureResultsThread, forgetThread, threadIsGone } from '../core/thread';
 import {
   addHint,
   claimShare,
@@ -202,7 +204,8 @@ api.post('/onboarding', async (c) => {
 api.post('/share', async (c) => {
   const username = await reddit.getCurrentUsername();
   const { postId } = context;
-  if (!username || !postId) return fail(c, 401, 'Log in to share');
+  if (!username) return fail(c, 401, 'Log in to share');
+  if (!isT3(postId)) return fail(c, 400, 'Open the puzzle post to share');
 
   const post = await loadPostPuzzle();
   if ('missing' in post) return fail(c, 404, post.missing);
@@ -224,15 +227,21 @@ api.post('/share', async (c) => {
     target: puzzle.target,
     palette: puzzle.palette,
   });
+  // A reply to the post's pinned results comment, from the player's own
+  // account only: never posted by the app on their behalf (Devvit rules).
+  const reply = async () => {
+    const thread = await ensureResultsThread(key, postId);
+    try {
+      return await reddit.submitComment({ id: thread, text, runAs: 'USER' });
+    } catch (error) {
+      // A mod may have removed the results comment: post a new one, once.
+      if (!(await threadIsGone(thread))) throw error;
+      await forgetThread(thread);
+      return reddit.submitComment({ id: await ensureResultsThread(key, postId), text, runAs: 'USER' });
+    }
+  };
   try {
-    const comment = await reddit
-      .submitComment({ id: postId, text, runAs: 'USER' })
-      .catch(async (error: unknown) => {
-        // Posting as the player can be unavailable (e.g. before app review);
-        // post as the app, naming the player, rather than failing the share.
-        console.warn(`Share as user failed, posting as app: ${String(error)}`);
-        return reddit.submitComment({ id: postId, text: `u/${username}: ${text}`, runAs: 'APP' });
-      });
+    const comment = await reply();
     await confirmShare(key, username, comment.id);
     return c.json<ShareResponse>({ type: 'share', commentId: comment.id });
   } catch (error) {

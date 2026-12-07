@@ -3,7 +3,7 @@ import { navigateTo } from '@devvit/web/client';
 import type { BonusInfo } from '../../shared/api';
 import { FLAIR_TIERS, nextTier } from '../../shared/flair';
 import { msUntilNextDay } from '../../shared/fold';
-import { hintsLabel } from '../../shared/share';
+import { hintsLabel, sharePreview } from '../../shared/share';
 import type { Outcome } from '../hooks/useCrease';
 import { PatternView } from './PatternView';
 import { tilt } from '../tilt';
@@ -15,7 +15,10 @@ type ResultCardProps = {
   isChallenge: boolean;
   outcome: Outcome;
   shared: boolean;
-  canShare: boolean;
+  /** The logged-in player (null: logged out, no sharing). */
+  username: string | null;
+  /** The comment "Share result" posts, shown to the player before posting. */
+  shareText: string;
   onShare: () => void;
   onPractice: () => void;
   /** The day's bonus puzzle (daily posts only). */
@@ -29,13 +32,16 @@ export const ResultCard = ({
   isChallenge,
   outcome,
   shared,
-  canShare,
+  username,
+  shareText,
   onShare,
   onPractice,
   bonus,
   onMake,
 }: ResultCardProps) => {
   const { result, streak, stats, newFlair } = outcome;
+  // "Share result" first shows what will be posted and from which account.
+  const [confirming, setConfirming] = useState(false);
   const next = nextTier(streak.current);
   const overPar = result.folds - result.par;
   const counts = Object.entries(stats.histogram)
@@ -135,66 +141,137 @@ export const ResultCard = ({
           </div>
         )}
 
-        {bonus && (
-          <button
-            type="button"
-            onClick={() => navigateTo(bonus.url)}
-            className="sticky-note relative flex items-center gap-3 px-3 py-2 text-left rotate-1 cursor-pointer hover:brightness-105"
-          >
-            <span className="pin" aria-hidden="true" />
-            <PatternView
-              pattern={bonus.target}
-              palette={bonus.palette}
-              cellSize={Math.floor(
-                40 / Math.max(bonus.target.w, bonus.target.h)
-              )}
-              gridLines={false}
-            />
-            <span className="flex-1 text-base leading-5">
-              <b className="font-marker text-xl font-normal">⭐ Bonus puzzle</b>
-              <br />
-              u/{bonus.author}’s challenge · par {bonus.par}
-            </span>
-            <span className="font-marker text-xl text-pen">Play →</span>
-          </button>
-        )}
+        {confirming && username !== null ? (
+          <ShareConfirm
+            username={username}
+            text={shareText}
+            onPost={() => {
+              setConfirming(false);
+              onShare();
+            }}
+            onCancel={() => setConfirming(false)}
+          />
+        ) : (
+          <>
+            {bonus && (
+              <button
+                type="button"
+                onClick={() => navigateTo(bonus.url)}
+                className="sticky-note relative flex items-center gap-3 px-3 py-2 text-left rotate-1 cursor-pointer hover:brightness-105"
+              >
+                <span className="pin" aria-hidden="true" />
+                <PatternView
+                  pattern={bonus.target}
+                  palette={bonus.palette}
+                  cellSize={Math.floor(
+                    40 / Math.max(bonus.target.w, bonus.target.h)
+                  )}
+                  gridLines={false}
+                />
+                <span className="flex-1 text-base leading-5">
+                  <b className="font-marker text-xl font-normal">
+                    ⭐ Bonus puzzle
+                  </b>
+                  <br />
+                  u/{bonus.author}’s challenge · par {bonus.par}
+                </span>
+                <span className="font-marker text-xl text-pen">Play →</span>
+              </button>
+            )}
 
-        <div className="flex gap-3">
-          {canShare && (
-            <button
-              type="button"
-              disabled={shared}
-              onClick={onShare}
-              className="paper-btn paper-orange flex-[1.4] h-12 text-[22px]"
-              style={tilt(-1.5)}
-            >
-              {shared ? 'Shared ✓' : 'Share in comments'}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onPractice}
-            className="paper-btn flex-1 h-12 text-xl"
-            style={tilt(1.5)}
-          >
-            Fold again
-          </button>
-        </div>
-        {onMake && (
-          <button
-            type="button"
-            onClick={onMake}
-            className="paper-btn paper-blue h-11 text-xl"
-            style={tilt(-0.5)}
-          >
-            ✏️ Make your own challenge
-          </button>
+            <div className="flex gap-3">
+              {username !== null && (
+                <button
+                  type="button"
+                  disabled={shared}
+                  onClick={() => setConfirming(true)}
+                  className="paper-btn paper-orange flex-[1.4] h-12 text-[22px]"
+                  style={tilt(-1.5)}
+                >
+                  {shared ? 'Shared ✓' : 'Share result'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onPractice}
+                className="paper-btn flex-1 h-12 text-xl"
+                style={tilt(1.5)}
+              >
+                Fold again
+              </button>
+            </div>
+            {onMake && (
+              <button
+                type="button"
+                onClick={onMake}
+                className="paper-btn paper-blue h-11 text-xl"
+                style={tilt(-0.5)}
+              >
+                ✏️ Make your own challenge
+              </button>
+            )}
+          </>
         )}
         <Countdown />
       </div>
     </div>
   );
 };
+
+/**
+ * Before a share is posted: the exact comment, where it goes and that it is
+ * posted from the player's own account (Devvit rules on user actions).
+ */
+const ShareConfirm = ({
+  username,
+  text,
+  onPost,
+  onCancel,
+}: {
+  username: string;
+  text: string;
+  onPost: () => void;
+  onCancel: () => void;
+}) => (
+  <div
+    className="flex flex-col gap-2.5"
+    role="group"
+    aria-label="Share your result"
+  >
+    <div className="sticky-note relative px-3 py-2 text-left -rotate-[0.5deg]">
+      <p className="text-[15px] leading-5">
+        Posts this reply to the pinned <b>Results</b> comment on this post, from
+        your account <b>u/{username}</b>. Anyone can see it, with your username.
+      </p>
+      <p className="mt-1.5 rounded-sm bg-white/70 px-2 py-1 text-sm leading-5 whitespace-pre-line">
+        {sharePreview(text)}
+      </p>
+      <p className="mt-1 text-xs leading-4 text-paper-ink/70">
+        You can delete it on Reddit at any time.
+      </p>
+    </div>
+    <div className="flex gap-3">
+      <button
+        type="button"
+        onClick={onPost}
+        // The player chose to share: put them on the button that posts.
+        autoFocus
+        className="paper-btn paper-orange flex-[1.4] h-12 text-[22px]"
+        style={tilt(-1.5)}
+      >
+        Post as you
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        className="paper-btn flex-1 h-12 text-xl"
+        style={tilt(1.5)}
+      >
+        Cancel
+      </button>
+    </div>
+  </div>
+);
 
 /** A red rubber stamp: "PAR!" on par, else how far over. */
 const Stamp = ({ overPar, folds }: { overPar: number; folds: number }) => (

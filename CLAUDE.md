@@ -42,8 +42,10 @@ app uploaded and playtestable, not published).
 - `src/server/index.ts`: Hono app; `/api/*` and `/internal/{menu,triggers,scheduler}`.
 - `src/server/routes/api.ts`: `GET /api/init`, `POST /api/submit`, `POST /api/share`.
 - `src/server/core/puzzle.ts`: puzzle cache. `post.ts`: daily post creation.
-  `results.ts`: results, histogram, streaks, share claims. `challenge.ts`:
-  player-made challenges and the daily bonus pick.
+  `results.ts`: results, histogram, streaks, share claims, 30-day expiry.
+  `challenge.ts`: player-made challenges, the daily bonus pick, deletion
+  (`onPostDeleted`, nightly `sweepChallenges`). `thread.ts`: the pinned
+  Results comment per puzzle post.
 - `src/client/splash.tsx`: inline feed view (keep light): start sheet → goal,
   par, streak nudge, players today (`InitResponse.players`). `game.tsx`: expanded view.
 - `src/client/components/Board.tsx`: interaction + fold animation.
@@ -122,12 +124,28 @@ app uploaded and playtestable, not published).
   persist for a logged-in player goes in Redis: `POST /api/onboarding
   {step: 'tutorial'|'coached'}` → `crease:seen:{user}`; `InitResponse.onboarding`
   is true for both steps once `streak.best > 0` (solved before = not new).
-- `/api/share` posts a comment **as the user** (`runAs: 'USER'`). In 0.15.4
+- **Devvit rules on user actions** (checked Dec 7, devvit MCP): generic
+  score comments must be posted **as the user** and **reply to a sticky
+  comment**; the button/flow must say it posts from the user's account and
+  what will appear. So: every puzzle post gets an app comment, pinned
+  (`ensureResultsThread`, `thread.ts`, made with the daily post / challenge
+  post or lazily at the first share; `threads` / `thread-of` hashes).
+  `/api/share` replies to it with `runAs: 'USER'` and **never falls back to
+  the app** (if the thread was removed it posts a new one once). In 0.15.4
   this needs **`permissions.reddit.asUser: ["SUBMIT_COMMENT"]`** in devvit.json
   (`scope: "user"` alone fails with "UserActions plugin is not enabled",
-  despite the schema text). If posting as the user fails it posts as the app,
-  prefixed `u/name:`. One share per user/day. Restart `npm run dev` after
-  editing devvit.json.
+  despite the schema text). One share per user/day. Client: "Share result"
+  opens `ShareConfirm` in the result card (the exact text via `sharePreview`,
+  "from your account u/name", then "Post as you" / Cancel). Restart `npm run
+  dev` after editing devvit.json. Before approval, `runAs: 'USER'` posts from
+  the app account for everyone but the app owner.
+- **Deletion (Devvit rules).** Keys holding a username expire 30 days after
+  their last write (`USER_DATA_TTL_S`, renewed on each write; there is no
+  account-deleted trigger). `onPostDelete` trigger → `onPostDeleted` deletes
+  a challenge and its results/hints/shares/thread; `onCommentDelete` →
+  `forgetThread`. The cron's `sweepChallenges` deletes challenges whose post
+  is deleted and sets `author` to `[deleted]` when the maker's account is
+  gone. New per-user data must get an expiry too.
 - Player-made challenges (`core/challenge.ts`): after solving, "✏️ Make your
   own challenge" (result card, logged in) opens `Maker`. Step 1 designs the
   paper (`shared/paper.ts`): starts as the post's sheet; color set from
@@ -141,7 +159,8 @@ app uploaded and playtestable, not published).
   paper+goal already posted (`goals:{subreddit}`), max `MAX_CHALLENGES_PER_DAY` (3) per player per UTC day, and
   posts a custom post with `postData: { challengeId }`, **as the user**
   (`asUser: SUBMIT_POST` + `userGeneratedContent`, generated text only, no
-  free text), else as the app with "u/name’s" in the title.
+  free text), else as the app with "u/name’s" in the title. The Maker's note
+  names the account and the title (`challengeTitle`, share.ts).
 - Every route resolves the post with `loadPostPuzzle()`: `key` is the day for
   daily posts and `challenge:{id}` for challenges. Results, histogram, hints
   and shares are stored under `key`; `InitResponse.key` / `SubmitRequest.key`.
@@ -150,8 +169,9 @@ app uploaded and playtestable, not published).
 - Bonus puzzle: the cron (after the daily post) calls `featureBonus(day)`:
   the top-scoring (Reddit upvotes) challenge posted in the last 7 days that
   was never a bonus (removed/deleted posts skipped, score ≥ 1). It is stored
-  once per day, announced with a stickied app comment on the daily post and
-  a comment on the challenge. `InitResponse.bonus` → result card "⭐ Bonus
+  once per day, announced by editing the daily post's pinned Results comment
+  (`announceInThread`; only one comment per post can be pinned) and a
+  comment on the challenge. `InitResponse.bonus` → result card "⭐ Bonus
   puzzle" (navigateTo) and a splash line. Mod menu "Crease: feature the top
   challenge" re-picks now (`force`).
 - Daily post: cron `1 0 * * *` (00:01 UTC) → `/internal/scheduler/daily-post`,
@@ -160,14 +180,19 @@ app uploaded and playtestable, not published).
 - Redis keys (all prefixed `crease:`): `puzzle:v2:{day}` (JSON cache),
   `posts:{subreddit}` (hash day→postId), `results:{day}` (hash user→result),
   `hist:{day}` (hash folds→count), `streak:{user}` (hash current/best/lastDay),
-  `shared:{day}` (hash user→commentId), `flair:{subreddit}` (hash
-  user→highest streak-flair tier handled), `hints:{day}` (hash user→hints
+  `shared:{day}` (hash user→commentId), `flair:{subreddit}:{user}` (highest
+  streak-flair tier handled; the old `flair:{subreddit}` hash is moved on
+  read), `hints:{day}` (hash user→hints
   revealed before solving), `seen:{user}` (hash tutorial/coached → '1'),
   `challenge:{id}` (JSON record incl. the maker's folds, never sent),
   `challenges:{subreddit}` (zset id → createdAt), `made:{day}` (hash
   user→challenges posted), `goals:{subreddit}` (hash paperKey|goal → id),
   `bonus:{subreddit}` (hash day → id|'none'), `featured:{subreddit}` (hash
-  id → day). Challenge results use `results:challenge:{id}` etc.
+  id → day), `challenge-posts:{subreddit}` (hash postId → id), `threads`
+  (hash key → pinned Results comment id), `thread-of` (hash comment id →
+  key). Challenge results use `results:challenge:{id}` etc. Expiring (30
+  days): `results`, `hist`, `shared`, `hints`, `streak`, `seen`, `flair:…:{user}`;
+  `made:{day}` 2 days.
 - Streak flair (`server/core/flair.ts`, tiers in `shared/flair.ts`): after a
   solve that extends today's streak, `awardStreakFlair` sets "Crease 🔥3/7/30"
   via `reddit.setUserFlair`, unless the player has other flair. Never throws;

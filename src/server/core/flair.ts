@@ -1,8 +1,26 @@
 import { context, reddit, redis } from '@devvit/web/server';
 import { isStreakFlair, tierFor } from '../../shared/flair';
+import { USER_DATA_TTL_S } from './results';
 
-/** Per subreddit: username -> highest tier (days) already handled. */
-const flairKey = (subreddit: string) => `crease:flair:${subreddit}`;
+/** Per player: highest tier (days) already handled. Expires like other player data. */
+const flairKey = (subreddit: string, username: string) => `crease:flair:${subreddit}:${username}`;
+/** Before Dec 7: one hash per subreddit, username -> tier. Moved per player on read. */
+const oldFlairKey = (subreddit: string) => `crease:flair:${subreddit}`;
+
+const getHandled = async (subreddit: string, username: string): Promise<number> => {
+  const value = await redis.get(flairKey(subreddit, username));
+  if (value) return Number(value) || 0;
+  const old = await redis.hGet(oldFlairKey(subreddit), username);
+  if (!old) return 0;
+  await redis.hDel(oldFlairKey(subreddit), [username]);
+  await setHandled(subreddit, username, Number(old) || 0);
+  return Number(old) || 0;
+};
+
+const setHandled = async (subreddit: string, username: string, days: number): Promise<void> => {
+  await redis.set(flairKey(subreddit, username), String(days));
+  await redis.expire(flairKey(subreddit, username), USER_DATA_TTL_S);
+};
 
 /**
  * Give the player the flair for their streak if they just reached a new
@@ -14,11 +32,10 @@ export const awardStreakFlair = async (username: string, streak: number): Promis
   if (!tier) return null;
   const subredditName = context.subredditName;
   try {
-    const key = flairKey(subredditName);
-    const handled = Number((await redis.hGet(key, username)) ?? 0);
+    const handled = await getHandled(subredditName, username);
     if (tier.days <= handled) return null;
     // Marked only once decided, so a failed API call is retried next solve.
-    const markHandled = () => redis.hSet(key, { [username]: String(tier.days) });
+    const markHandled = () => setHandled(subredditName, username, tier.days);
 
     const user = await reddit.getUserByUsername(username);
     const current = (await user?.getUserFlairBySubreddit(subredditName))?.flairText ?? '';

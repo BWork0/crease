@@ -1,7 +1,14 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 import { generatePuzzle, msUntilNextDay } from '../src/shared/fold.ts';
-import { emojiSquare, patternEmoji, shareText } from '../src/shared/share.ts';
+import {
+  challengeTitle,
+  emojiSquare,
+  patternEmoji,
+  resultsThreadText,
+  sharePreview,
+  shareText,
+} from '../src/shared/share.ts';
 
 describe('emojiSquare', () => {
   it('falls back to the closest square for unknown colors', () => {
@@ -72,6 +79,42 @@ describe('shareText', () => {
   it('breaks grid rows with two trailing spaces', () => {
     const text = shareText({ ...base, target: { w: 1, h: 2, colors: [0, 2] } });
     assert.match(text, /⬜ {2}\n🟥/);
+  });
+});
+
+describe('sharePreview', () => {
+  it('shows the comment as plain lines: no markdown, no blank lines', () => {
+    const text = shareText({
+      number: 4,
+      folds: 4,
+      par: 4,
+      streak: 3,
+      hints: null,
+      target: { w: 2, h: 2, colors: [0, 2, 2, 0] },
+      palette: ['#f4ead9', '#d2b48c', '#e4572e', '#2e86ab'],
+    });
+    assert.equal(sharePreview(text), 'Crease #4 📄 4 folds (⛳ par!)\n⬜🟥\n🟥⬜\n🔥 3-day streak');
+  });
+});
+
+describe('resultsThreadText', () => {
+  it('invites replies and says they come from the player', () => {
+    const text = resultsThreadText(null);
+    assert.match(text, /reply here with your score/);
+    assert.match(text, /your own account/);
+    assert.doesNotMatch(text, /Bonus/);
+  });
+
+  it('announces the bonus puzzle first, then the results line', () => {
+    const text = resultsThreadText({ author: 'paper_crane', par: 3, url: 'https://www.reddit.com/r/x/comments/abc' });
+    assert.match(text, /^⭐ \*\*Bonus puzzle:\*\* u\/paper_crane’s challenge, par 3\. \[Fold it here\]\(https:\/\/www\.reddit\.com\/r\/x\/comments\/abc\)/);
+    assert.match(text, /Results:\*\* solved it\?/);
+  });
+});
+
+describe('challengeTitle', () => {
+  it('names the par', () => {
+    assert.equal(challengeTitle(3), 'Crease challenge · par 3: can you fold this?');
   });
 });
 

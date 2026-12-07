@@ -15,6 +15,21 @@ const hintsKey = (dayKey: string) => `crease:hints:${dayKey}`;
 /** Hash per user: tutorial / coached -> '1' once done. */
 const seenKey = (username: string) => `crease:seen:${username}`;
 
+/**
+ * Player data is deleted 30 days after it was last written (Devvit rules
+ * recommend deleting stored user data within 30 days; there is no
+ * account-deleted trigger). A key is renewed on every write, so an active
+ * player's streak lives on; per-puzzle hashes go 30 days after the puzzle's
+ * last solve, hint or share.
+ */
+export const USER_DATA_TTL_S = 30 * 86_400;
+const renew = (key: string) => redis.expire(key, USER_DATA_TTL_S);
+
+/** Delete everything stored for a puzzle (its post is gone). */
+export const deletePuzzleData = async (key: string): Promise<void> => {
+  await redis.del(resultsKey(key), histogramKey(key), sharesKey(key), hintsKey(key));
+};
+
 /** Hints this player revealed on this day's puzzle. */
 export const getHints = async (dayKey: string, username: string): Promise<number> =>
   Number((await redis.hGet(hintsKey(dayKey), username)) ?? 0) || 0;
@@ -22,7 +37,9 @@ export const getHints = async (dayKey: string, username: string): Promise<number
 /** One more hint, unless the day is already solved (practice hints don't count). */
 export const addHint = async (dayKey: string, username: string): Promise<number> => {
   if (await getResult(dayKey, username)) return getHints(dayKey, username);
-  return redis.hIncrBy(hintsKey(dayKey), username, 1);
+  const hints = await redis.hIncrBy(hintsKey(dayKey), username, 1);
+  await renew(hintsKey(dayKey));
+  return hints;
 };
 
 /** Which first-visit steps to skip. Anyone who has solved before is not new. */
@@ -34,6 +51,7 @@ export const getOnboarding = async (username: string, streak: Streak): Promise<O
 
 export const markOnboarding = async (username: string, step: OnboardingStep): Promise<void> => {
   await redis.hSet(seenKey(username), { [step]: '1' });
+  await renew(seenKey(username));
 };
 
 export const getResult = async (
@@ -116,6 +134,7 @@ const extendStreak = async (
     best: String(next.best),
     lastDay: dayKey,
   });
+  await renew(streakKey(username));
   return next;
 };
 
@@ -149,6 +168,10 @@ export const recordSolve = async (opts: {
   let result = fresh;
   if (isFirst) {
     await redis.hIncrBy(histogramKey(dayKey), String(folds), 1);
+    // The fold counts go with the results, so a replay after they expire
+    // is not counted twice.
+    await renew(resultsKey(dayKey));
+    await renew(histogramKey(dayKey));
   } else {
     result = (await getResult(dayKey, username)) ?? fresh;
   }
@@ -167,11 +190,11 @@ export const hasShared = async (
 ): Promise<boolean> => Boolean(await redis.hGet(sharesKey(dayKey), username));
 
 /** Reserve the player's one share for the day. False if already shared. */
-export const claimShare = async (
-  dayKey: string,
-  username: string
-): Promise<boolean> =>
-  (await redis.hSetNX(sharesKey(dayKey), username, 'pending')) === 1;
+export const claimShare = async (dayKey: string, username: string): Promise<boolean> => {
+  if ((await redis.hSetNX(sharesKey(dayKey), username, 'pending')) !== 1) return false;
+  await renew(sharesKey(dayKey));
+  return true;
+};
 
 export const confirmShare = async (
   dayKey: string,

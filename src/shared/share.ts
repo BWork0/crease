@@ -1,5 +1,5 @@
 /**
- * The text a player posts with "Share in comments": score, the day's goal as
+ * The text a player posts with "Share result": score, the day's goal as
  * emoji squares (it is on screen for everyone, so no spoiler) and the streak.
  * Keep this file free of runtime imports (Node's test runner loads it).
  */
@@ -107,4 +107,30 @@ export const shareText = ({ number, title, folds, par, streak, hints, target, pa
   ];
   if (streak > 1) parts.push(`🔥 ${streak}-day streak`);
   return parts.join('\n\n');
+};
+
+/** Share text as plain lines, for the "you are about to post this" preview. */
+export const sharePreview = (text: string): string =>
+  text.replaceAll('**', '').replaceAll('  \n', '\n').replace(/\n{2,}/g, '\n');
+
+/** A challenge post's title (the maker sees it before posting). */
+export const challengeTitle = (par: number): string => `Crease challenge · par ${par}: can you fold this?`;
+
+export type ThreadBonus = { author: string; par: number; url: string };
+
+/**
+ * The app's pinned comment on every puzzle post. Shared results are replies
+ * to it (Devvit rules: generic score comments reply to a sticky comment).
+ * On a daily post it also announces the bonus puzzle, once one is picked.
+ */
+export const resultsThreadText = (bonus: ThreadBonus | null): string => {
+  const results =
+    '📋 **Results:** solved it? Tap **Share result** in the game to reply here with your score. ' +
+    'Replies are posted from your own account.';
+  if (!bonus) return results;
+  return [
+    `⭐ **Bonus puzzle:** u/${bonus.author}’s challenge, par ${bonus.par}. [Fold it here](${bonus.url}).`,
+    'Make your own from the result screen: the top-voted challenge becomes a bonus puzzle.',
+    results,
+  ].join('\n\n');
 };
