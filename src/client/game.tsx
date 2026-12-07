@@ -19,6 +19,7 @@ import {
   type Hint,
 } from '../shared/fold';
 import { shareText } from '../shared/share';
+import { setMuted as setSfxMuted, sfx } from './sfx';
 import { Board, type Offset } from './components/Board';
 import { PatternView } from './components/PatternView';
 import { Confetti } from './components/Confetti';
@@ -59,13 +60,15 @@ const readFlag = (key: string): boolean => {
     return false;
   }
 };
-const setFlag = (key: string) => {
+const setFlag = (key: string, on = true) => {
   try {
-    window.localStorage.setItem(key, '1');
+    window.localStorage.setItem(key, on ? '1' : '0');
   } catch {
     // Not saved; the hints show again next visit.
   }
 };
+/** Logged-out players' mute button (logged in, the server remembers it). */
+const MUTED_KEY = 'crease:muted';
 
 export const App = () => {
   const game = useCrease();
@@ -101,6 +104,25 @@ export const App = () => {
   const [tutorial, setTutorial] = useState(false);
   // "Make your own": fold this post's sheet into a new challenge.
   const [making, setMaking] = useState(false);
+  // Sound effects: on unless muted (per account on the server, else on this device).
+  const [mutedChoice, setMutedChoice] = useState<boolean | null>(null);
+  const muted =
+    mutedChoice ??
+    (game.init
+      ? game.init.username
+        ? game.init.muted
+        : readFlag(MUTED_KEY)
+      : false);
+  useEffect(() => setSfxMuted(muted), [muted]);
+  const { saveMuted } = game;
+  const toggleSound = () => {
+    const next = !muted;
+    setMutedChoice(next);
+    setSfxMuted(next);
+    if (!next) sfx.select(); // you hear that it is on
+    if (game.init?.username) saveMuted(next);
+    else setFlag(MUTED_KEY, next);
+  };
   const closeTutorial = (finished: boolean) => {
     setTutorial(false);
     setWelcomeClosed(true);
@@ -185,6 +207,7 @@ export const App = () => {
   useEffect(() => {
     if (!game.solved) return;
     buzz([15, 40, 25]);
+    sfx.match();
     const folds = game.folds;
     const id = window.setTimeout(() => setCelebratedFolds(folds), CELEBRATE_MS);
     return () => window.clearTimeout(id);
@@ -332,6 +355,16 @@ export const App = () => {
                 title="How to play"
               >
                 ?
+              </button>
+              <button
+                type="button"
+                onClick={toggleSound}
+                className="size-7 shrink-0 rounded-full border-2 border-paper-ink/60 font-hand text-sm leading-none hover:bg-paper-ink/10 cursor-pointer"
+                aria-label={muted ? 'Turn sound on' : 'Mute sound'}
+                aria-pressed={muted}
+                title={muted ? 'Sound off' : 'Sound on'}
+              >
+                {muted ? '🔇' : '🔊'}
               </button>
             </h1>
             {challenge && (
@@ -494,7 +527,10 @@ export const App = () => {
           )}
           <div className="flex gap-1.5 wide:grid wide:grid-cols-2 wide:gap-x-5 wide:gap-y-3">
             <ControlButton
-              onClick={game.undo}
+              onClick={() => {
+                sfx.undo();
+                game.undo();
+              }}
               disabled={locked || game.folds.length === 0}
               glow={hintUndo > 0 && hintUndo < game.folds.length}
               tilt={-3}
@@ -502,7 +538,10 @@ export const App = () => {
               Undo
             </ControlButton>
             <ControlButton
-              onClick={() => game.setPeek(!game.peek)}
+              onClick={() => {
+                sfx.flip();
+                game.setPeek(!game.peek);
+              }}
               disabled={locked}
               active={game.peek}
               color="blue"
@@ -511,7 +550,10 @@ export const App = () => {
               {game.peek ? 'Flip back' : 'Flip over'}
             </ControlButton>
             <ControlButton
-              onClick={game.reset}
+              onClick={() => {
+                sfx.reset();
+                game.reset();
+              }}
               disabled={locked || game.folds.length === 0}
               glow={hintUndo > 0 && hintUndo === game.folds.length}
               tilt={3}

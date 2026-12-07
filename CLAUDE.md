@@ -245,6 +245,17 @@ app uploaded and playtestable, not published).
   `CELEBRATE_MS` (1.4 s) with `Board celebrate` (pop + yellow outline) and
   `<Confetti>` before the result card; controls are disabled while saving.
   `haptics.ts` `buzz()` vibrates on fold and match where supported.
+- Sound (`src/client/sfx.ts`): generated with Web Audio (filtered noise and
+  short tones, no audio files). `sfx.select` (Board, on crease change),
+  `fold` (Board `startFold`, timed to `FOLD_MS`), `undo`/`reset`/`flip`
+  (control buttons, also in Maker), `match` (game + Tutorial). Devvit rules:
+  sound only after a user action (the AudioContext is made on the first
+  sound, inside a tap), a mute button (🔊 next to "?" in the game header,
+  `aria-pressed`), and silence on `visibilitychange`. Never in the splash.
+  Mute: `POST /api/sound {muted}` → `seen:{user}` field `muted`;
+  `InitResponse.muted`; logged out: localStorage `crease:muted`. Playwright
+  check: wrap `AudioBufferSourceNode/OscillatorNode.prototype.start` in an
+  init script to count sounds.
 - Tutorial (`components/Tutorial.tsx`, sheet in `shared/tutorial.ts`): a
   welcome box (`Welcome` in game.tsx) offers it when neither `crease:coached`
   nor `crease:tutorial` is set; the "?" next to the title replays it. Steps:

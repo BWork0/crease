@@ -20,6 +20,7 @@ import {
   type Side,
 } from '../../shared/fold';
 import { buzz } from '../haptics';
+import { sfx } from '../sfx';
 
 type Crease = { vertical: boolean; line: number };
 
@@ -105,6 +106,13 @@ export const Board = ({
   onFold,
 }: BoardProps) => {
   const [crease, setCrease] = useState<Crease | null>(null);
+  // A small paper tick when a crease is picked or moved (tap or arrow keys).
+  const creaseId = crease
+    ? `${crease.vertical ? 'v' : 'h'}${crease.line}`
+    : null;
+  useEffect(() => {
+    if (creaseId) sfx.select();
+  }, [creaseId]);
   const [folding, setFolding] = useState<Fold | null>(null);
   /** The fold the current drag would make, shown as a preview. */
   const [dragFold, setDragFold] = useState<Fold | null>(null);
@@ -155,6 +163,7 @@ export const Board = ({
 
   const startFold = (fold: Fold, via: 'pointer' | 'keyboard' = 'pointer') => {
     buzz(8);
+    sfx.fold();
     setFolding(fold);
     setCrease(null);
     timer.current = window.setTimeout(() => onFold(fold, via), FOLD_MS);

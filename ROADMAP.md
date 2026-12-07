@@ -108,7 +108,9 @@ the official rules page before submitting.
 - [x] Haptics on fold; a small celebration on match: the matched sheet pops
       with a yellow outline, paper bits burst in the day's colors, "Matched in
       N folds ⛳ par!", then the result card after 1.4 s. Vibration on fold and
-      match (Android). No sound (a puzzle in a feed shouldn't make noise).
+      match (Android). Sound (Dec 7): generated paper sounds (select, fold,
+      undo, flip, match chime) in the expanded view only, 🔊 mute button
+      remembered per account; never in the feed card.
 - [x] Keyboard accessibility: Tab focuses the paper (yellow outline); arrows
       pick and move a line; Shift+arrow folds that way; Esc unselects; focus
       stays on the paper across folds; hints switch to keys. Selected crease

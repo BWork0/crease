@@ -8,6 +8,7 @@ import type {
   InitResponse,
   OnboardingStep,
   ShareResponse,
+  SoundResponse,
   SubmitResponse,
 } from '../../shared/api';
 import {
@@ -42,11 +43,13 @@ import {
   countPlayers,
   getResult,
   getHints,
+  getMuted,
   getOnboarding,
   getStats,
   getStreak,
   hasShared,
   markOnboarding,
+  setMuted,
   recordSolve,
 } from '../core/results';
 
@@ -115,9 +118,9 @@ api.get('/init', async (c) => {
     username ? challengesLeft(today, username) : 0,
     challenge ? challengeInfo(challenge) : null,
   ]);
-  const [onboarding, hints] = username
-    ? await Promise.all([getOnboarding(username, streak), getHints(key, username)])
-    : [{ tutorial: false, coached: false }, 0];
+  const [onboarding, hints, muted] = username
+    ? await Promise.all([getOnboarding(username, streak), getHints(key, username), getMuted(username)])
+    : [{ tutorial: false, coached: false }, 0, false];
 
   return c.json<InitResponse>({
     type: 'init',
@@ -135,6 +138,7 @@ api.get('/init', async (c) => {
     players,
     onboarding,
     hints,
+    muted,
   });
 });
 
@@ -199,6 +203,17 @@ api.post('/onboarding', async (c) => {
   if (!step) return fail(c, 400, 'Unknown step');
   await markOnboarding(username, step);
   return c.json({ type: 'onboarding', step });
+});
+
+/** The mute button: sound effects off/on for this account. */
+api.post('/sound', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return fail(c, 401, 'Log in to remember this');
+  const body: unknown = await c.req.json().catch(() => null);
+  const raw: unknown = typeof body === 'object' && body ? Reflect.get(body, 'muted') : null;
+  if (typeof raw !== 'boolean') return fail(c, 400, 'muted must be true or false');
+  await setMuted(username, raw);
+  return c.json<SoundResponse>({ type: 'sound', muted: raw });
 });
 
 api.post('/share', async (c) => {

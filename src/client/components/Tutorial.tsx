@@ -8,6 +8,7 @@ import {
 } from '../../shared/fold';
 import { TUTORIAL } from '../../shared/tutorial';
 import { buzz } from '../haptics';
+import { sfx } from '../sfx';
 import { landingOffset } from '../landing';
 import { fitCell, useSize } from '../fit';
 import { tilt } from '../tilt';
@@ -80,6 +81,7 @@ export const Tutorial = ({
     if (!onTrack(next)) return;
     if (matchesPattern(replay(START, next), TUTORIAL.target)) {
       buzz([15, 40, 25]);
+      sfx.match();
       setStage('done');
     } else if (stage === 'fold') {
       setStage('flap');

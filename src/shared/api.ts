@@ -11,6 +11,10 @@ export type PlayerResult = {
 
 /** First-visit steps remembered per Reddit account (device storage is not kept reliably inside Reddit). */
 export type OnboardingStep = 'tutorial' | 'coached';
+
+/** POST /api/sound: the mute button. */
+export type SoundRequest = { muted: boolean };
+export type SoundResponse = { type: 'sound'; muted: boolean };
 export type Onboarding = { tutorial: boolean; coached: boolean };
 
 export type HintResponse = { type: 'hint'; hints: number };
@@ -78,6 +82,8 @@ export type InitResponse = {
   onboarding: Onboarding;
   /** Hints this player used on this day so far (counted on the server). */
   hints: number;
+  /** The player turned sound effects off (remembered per account). */
+  muted: boolean;
 };
 
 export type SubmitRequest = {

@@ -147,6 +147,8 @@ const requestAccount = (req: IncomingMessage): string => {
   const referer = req.headers.referer;
   return (referer ? new URL(referer).searchParams.get('as') : null) ?? 'preview_user';
 };
+/** The mute button per account, like the server's crease:seen:{user} "muted". */
+const mutedBy = new Set<string>();
 const seenBy = (account: string): Onboarding => {
   const known = seen.get(account) ?? { tutorial: false, coached: false };
   seen.set(account, known);
@@ -200,6 +202,7 @@ const mockApi = (): Plugin => ({
           players: Object.values(day.histogram).reduce((n, c) => n + c, 0),
           onboarding: username ? { ...seenBy(requestAccount(req)) } : { tutorial: false, coached: false },
           hints: username ? day.hints : 0,
+          muted: username ? mutedBy.has(requestAccount(req)) : false,
         };
         return send(res, 200, body);
       }
@@ -243,6 +246,15 @@ const mockApi = (): Plugin => ({
         if (step !== 'tutorial' && step !== 'coached') return send(res, 400, { status: 'error', message: 'Unknown step' });
         seenBy(requestAccount(req))[step] = true;
         return send(res, 200, { type: 'onboarding', step });
+      }
+      if (req.url === '/api/sound' && req.method === 'POST') {
+        if (!username) return send(res, 401, { status: 'error', message: 'Log in to remember this' });
+        const body = await readJson(req);
+        const muted = typeof body === 'object' && body ? Reflect.get(body, 'muted') : null;
+        if (typeof muted !== 'boolean') return send(res, 400, { status: 'error', message: 'muted must be true or false' });
+        if (muted) mutedBy.add(requestAccount(req));
+        else mutedBy.delete(requestAccount(req));
+        return send(res, 200, { type: 'sound', muted });
       }
       if (req.url === '/api/challenge' && req.method === 'POST') {
         if (!username) return send(res, 401, { status: 'error', message: 'Log in to post a challenge' });

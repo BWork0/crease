@@ -32,6 +32,7 @@ import {
   type PaperSide,
 } from '../../shared/paper';
 import { challengeTitle } from '../../shared/share';
+import { sfx } from '../sfx';
 import { fitCell, useSize } from '../fit';
 import { FitBox } from './FitBox';
 import { landingOffset } from '../landing';
@@ -527,20 +528,29 @@ export const Maker = ({
         <div className="[grid-area:ctrl] w-full max-w-sm flex flex-col items-center gap-2.5">
           <div className="flex gap-2">
             <MakerButton
-              onClick={() => change(folds.slice(0, -1), false)}
+              onClick={() => {
+                sfx.undo();
+                change(folds.slice(0, -1), false);
+              }}
               disabled={posting || folds.length === 0}
             >
               Undo
             </MakerButton>
             <MakerButton
-              onClick={() => setPeek(!peek)}
+              onClick={() => {
+                sfx.flip();
+                setPeek(!peek);
+              }}
               disabled={posting}
               active={peek}
             >
               {peek ? 'Flip back' : 'Flip over'}
             </MakerButton>
             <MakerButton
-              onClick={() => change([], false)}
+              onClick={() => {
+                sfx.reset();
+                change([], false);
+              }}
               disabled={posting || folds.length === 0}
             >
               Reset

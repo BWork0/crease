@@ -8,6 +8,7 @@ import type {
   InitResponse,
   OnboardingStep,
   ShareResponse,
+  SoundRequest,
   SubmitResponse,
 } from '../../shared/api';
 import {
@@ -177,6 +178,20 @@ export const useCrease = () => {
     [init]
   );
 
+  /** Remember the mute button for this Reddit account (logged-out: the caller keeps it on the device). */
+  const saveMuted = useCallback(
+    (muted: boolean) => {
+      if (!init?.username) return;
+      const request: SoundRequest = { muted };
+      void fetch('/api/sound', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+      }).catch(() => undefined);
+    },
+    [init]
+  );
+
   /** Replay an already-solved puzzle for fun; results are not re-recorded. */
   const practice = useCallback(() => {
     submitted.current = true;
@@ -227,6 +242,7 @@ export const useCrease = () => {
     hints,
     countHint,
     markSeen,
+    saveMuted,
     postChallenge,
   } as const;
 };

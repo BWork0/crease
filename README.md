@@ -25,6 +25,10 @@ needs no setup from moderators beyond installing it.
 - **Fold.** Drag across the paper, or tap a crease and then the side to
   lift. Undo and Reset are always there. **Flip over** shows the back of the
   paper. A **3D** switch shows the folded stack from any angle.
+- **Hear the paper.** Soft paper sounds on selecting a crease, folding,
+  undo and flipping, and a small chime on a match: only in the full game
+  view, never in the feed, and only after a tap. The 🔊 button next to the
+  title mutes them (remembered for your account).
 - **Ask for a hint.** The first hint lights up the next crease, the second
   shows which side to lift. Hints are counted and shown with the result.
 - **See the result.** Folds vs par, how you did compared with everyone else
@@ -154,6 +158,8 @@ Built for Reddit's Game of the Day Hackathon 2026.
   [SIL Open Font License 1.1](https://openfontlicense.org):
   **Patrick Hand** by Patrick Wagesreiter and **Caveat Brush** by Impallari
   Type (Google Fonts).
+- Sound effects are generated in code (Web Audio): there are no audio
+  files.
 - Icons are the device's own emoji. There are no other images, sounds or
   third-party art.
 

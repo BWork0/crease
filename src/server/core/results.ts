@@ -49,6 +49,16 @@ export const getOnboarding = async (username: string, streak: Streak): Promise<O
   return { tutorial: returning || seen.tutorial === '1', coached: returning || seen.coached === '1' };
 };
 
+/** Sound effects turned off (the mute button). Kept with the onboarding flags. */
+export const getMuted = async (username: string): Promise<boolean> =>
+  (await redis.hGet(seenKey(username), 'muted')) === '1';
+
+export const setMuted = async (username: string, muted: boolean): Promise<void> => {
+  if (muted) await redis.hSet(seenKey(username), { muted: '1' });
+  else await redis.hDel(seenKey(username), ['muted']);
+  await renew(seenKey(username));
+};
+
 export const markOnboarding = async (username: string, step: OnboardingStep): Promise<void> => {
   await redis.hSet(seenKey(username), { [step]: '1' });
   await renew(seenKey(username));
