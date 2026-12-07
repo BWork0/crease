@@ -148,8 +148,7 @@ Built for Reddit's Game of the Day Hackathon 2026.
 - **Built with AI.** The app was built with the help of Anthropic's AI
   model Claude Opus 5.5, used through Claude Code. The game itself uses no
   AI: puzzles come from fixed code.
-- **Demo:** the [r/crease_a_day_dev](https://www.reddit.com/r/crease_a_day_dev)
-  test subreddit.
+- **Demo:** [r/CreaseADay](https://www.reddit.com/r/CreaseADay).
 
 ## Credits and licenses
 

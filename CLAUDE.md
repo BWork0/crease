@@ -9,9 +9,14 @@ has the Devvit Web rules; follow it too.
 
 - Registered Reddit app name: **`crease-a-day`** (`devvit.json`, `package.json`).
   Players never see it; titles say "Crease #N".
-- Test subreddit: **r/crease_a_day_dev** (`dev.subreddit` in `devvit.json`).
-  The app is installed and working there via `npm run dev`. It must stay
-  public with fewer than 200 members for the hackathon demo post.
+- Test subreddit: **r/crease_a_day_dev** (`dev.subreddit` in `devvit.json`),
+  for `npm run dev` playtests.
+- **Demo subreddit for the judges: r/CreaseADay** (README links it). It must
+  stay public with fewer than 200 members. It runs the last *uploaded*
+  version, not playtest builds: after a change, `npm run deploy` (makes a new
+  version, e.g. 0.0.2) then `npx devvit install CreaseADay` to move it to the
+  latest. (On Dec 7 it showed the Dec 3 design because nothing had been
+  uploaded since; playtest builds `0.0.1.N` only run on the test subreddit.)
 - Based on `reddit/devvit-template-react`: React 19, Tailwind 4, Vite 8,
   Hono server, `@devvit/web` 0.15.4. Node 24+ (dev machine has Node 26).
 
