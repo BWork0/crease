@@ -54,7 +54,9 @@ app uploaded and playtestable, not published).
   `src/client/landing.ts`: `landingOffset` (where a folded sheet glides in from).
   `src/client/components/Sheet3D.tsx`: the 3D view.
 - `src/client/hooks/useCrease.ts`: game state, submit, share, peek, lastAction.
-- `src/client/index.css`: cutting-mat theme, fold/slide keyframes.
+- `src/client/index.css`: craft-desk theme (desk, paper pieces, paper buttons), fold/slide keyframes.
+- `src/client/fit.ts`: `useSize`, `fitCell` (board cell size from the free space).
+  `components/FitBox.tsx`: scales a box without a board down to fit.
 - `tests/fold.test.ts`: engine and generator tests (imports `../src/shared/fold.ts`).
   `tests/challenge.test.ts`: `checkChallenge` / `targetProblem`.
   `tests/paper.test.ts`: maker paper (palettes, round trip, back mirroring).
@@ -234,16 +236,40 @@ app uploaded and playtestable, not published).
   near another line, or tapping the hand would switch lines); after folds 1 and
   2 `idleHint` points at the goal / paper-back swatch, which glow. The flag is
   set at the first fold. Hints never reveal the day's solution.
-- The goal ("Make this") uses `goalCellSize` (≤ ~100 px on its long side).
+- The goal ("Make this") uses `goalCellSize` (≤ ~88 px on its long side).
+- **No screen scrolls** (like other games): `.screen` is the view's height
+  (`100dvh`, overflow hidden). Screens with a board use the `.play` grid
+  (`head` / `board` / `ctrl` areas): the board slot takes the space left and
+  `fitCell` picks the cell size from it (even px, 20..72), so the board is not
+  a fixed 56 px any more. The slot's content is absolutely positioned, so the
+  board never changes the slot's size. `wide:` (landscape, ≥600 px: desktop,
+  phone sideways) puts head and ctrl left of the board. Screens without a
+  board (result card, splash, "posted") sit in a `FitBox`, which scales them
+  down when they don't fit; never put the Board in one (its taps are px
+  maths). The result card is two columns in `wide:`. While solved, the
+  "Matched in N folds" line is the Board's hint line (`celebrate` shows
+  `idleHint` big), so nothing moves.
 - Theme follows Reddit's light/dark switch. It reaches the web view only as
   `prefers-color-scheme`, and only because the pages opt in (`<meta
   name="color-scheme" content="light dark">` + `color-scheme` in CSS; Android
-  web views need the meta tag). Devvit 0.15.4 has no theme API. Light = sage
-  mat with dark ink, dark = the dark green mat. Everything on the mat uses
-  the tokens in `index.css` (`text-ink/75`, `border-ink/45`, `text-accent`,
-  `border-glow`, `bg-panel`, `bg-ink text-on-ink`); never `text-white` or
-  `#ffd166` on the mat (only on orange buttons / on the paper). Cards use
-  `dark:` variants. Switches live, no reload. Playwright: `colorScheme` in
+  web views need the meta tag). Devvit 0.15.4 has no theme API.
+- Look: "craft desk". Light = cork desk with dark ink, dark = walnut desk
+  with cream ink (`.desk`). Text straight on the desk uses the tokens in
+  `index.css` (`text-ink/75`, `text-accent`, `border-glow`, `bg-ink
+  text-on-ink`). Paper pieces stay paper in both themes, with fixed
+  `text-paper-ink`: `.index-card` (game header, splash title; red line at
+  `cardLine()`), `.notebook` (result card, welcome, "posted" box),
+  `.sticky-note` (tutorial text, bonus; not `sticky`, a Tailwind utility),
+  `.polaroid` + `.polaroid-photo` (the goal, with `.pin`), `.tape`.
+  Buttons are `.paper-btn` scraps (`paper-orange` main action, `paper-blue`,
+  `paper-yellow`, `paper-white`, default kraft); `.tag` adds the price-tag
+  point (Undo/Flip/Reset/Hint). Tilt them with `style={tilt(deg)}`
+  (`src/client/tilt.ts`) so hover/press keep the tilt; a hint or tutorial
+  step nudges a button with the `tag-nudge` animation. Fonts are bundled
+  (`src/client/fonts.ts`, @fontsource): `font-hand` Patrick Hand (body),
+  `font-marker` Caveat Brush (titles, buttons). No `dark:` card variants.
+  The board sits straight on the desk (no mat behind it). Switches live, no
+  reload. Playwright: `colorScheme` in
   `newContext`, `page.emulateMedia` to switch.
 
 ## Conventions and gotchas
@@ -267,7 +293,8 @@ app uploaded and playtestable, not published).
 - Screenshots: start `npm run preview:local`, then drive it with
   `playwright-core` installed **outside the repo** (for example in the session
   scratchpad) using `executablePath: '/usr/bin/google-chrome'`. Board taps are
-  positions on `getByRole('application')`: crease at `line*cell`, sides at
+  positions on `getByRole('application')` with `cell = box.width / sheet.w`
+  (it depends on the view size): crease at `line*cell`, sides at
   cell centers (tap the middle cell's center on the other axis, not near a
   crease). Get the solution from `generatePuzzle(day).solution`. Add
   `?day=YYYY-MM-DD` to the preview URL to load any day, `&challenge=sample`

@@ -41,7 +41,10 @@ type BoardProps = {
   coach?: boolean | Fold;
   /** Replaces the hint shown while nothing is selected (first-visit tips). */
   idleHint?: string | undefined;
-  /** The sheet matches the goal: pop it once and keep a yellow outline. */
+  /**
+   * The sheet matches the goal: pop it once and keep a yellow outline. The
+   * line under the board then shows `idleHint` big (the "Matched" line).
+   */
   celebrate?: boolean;
   /** A hint: this fold's crease pulses (the side is not shown). */
   hintLine?: Fold | null;
@@ -61,11 +64,12 @@ const SWITCH_RADIUS = 0.12;
 /** Side arrows: 44px circles; a tap within this many px of one always folds. */
 const ARROW_HIT_PX = 28;
 
-const ARROWS: Record<Side, string> = {
-  left: '→',
-  right: '←',
-  top: '↓',
-  bottom: '↑',
+/** Turns the fold arrow (drawn for the top side, folding down) toward each side's fold. */
+const ARROW_TURN: Record<Side, number> = {
+  top: 0,
+  bottom: 180,
+  left: -90,
+  right: 90,
 };
 
 /** Arrow keys as grid steps. */
@@ -106,7 +110,12 @@ export const Board = ({
   const [dragFold, setDragFold] = useState<Fold | null>(null);
   /** Set once a press moves far enough to be a drag (drives the hint). */
   const [dragging, setDragging] = useState(false);
-  const drag = useRef<{ pointer: number; x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{
+    pointer: number;
+    x: number;
+    y: number;
+    moved: boolean;
+  } | null>(null);
   /** A drag just ended: swallow the click the browser may send after it. */
   const swallowClick = useRef(false);
   const timer = useRef<number | null>(null);
@@ -126,15 +135,20 @@ export const Board = ({
     []
   );
 
-  const nearestCrease = (px: number, py: number): { crease: Crease; dist: number } | null => {
+  const nearestCrease = (
+    px: number,
+    py: number
+  ): { crease: Crease; dist: number } | null => {
     let best: { crease: Crease; dist: number } | null = null;
     for (let line = 1; line < sheet.w; line++) {
       const dist = Math.abs(px - line * cellSize);
-      if (!best || dist < best.dist) best = { crease: { vertical: true, line }, dist };
+      if (!best || dist < best.dist)
+        best = { crease: { vertical: true, line }, dist };
     }
     for (let line = 1; line < sheet.h; line++) {
       const dist = Math.abs(py - line * cellSize);
-      if (!best || dist < best.dist) best = { crease: { vertical: false, line }, dist };
+      if (!best || dist < best.dist)
+        best = { crease: { vertical: false, line }, dist };
     }
     return best;
   };
@@ -169,8 +183,12 @@ export const Board = ({
     if (e.shiftKey) {
       if (!crease || crease.vertical !== vertical) return;
       const side: Side = vertical
-        ? step.dx > 0 ? 'left' : 'right'
-        : step.dy > 0 ? 'top' : 'bottom';
+        ? step.dx > 0
+          ? 'left'
+          : 'right'
+        : step.dy > 0
+          ? 'top'
+          : 'bottom';
       startFold({ side, line: crease.line }, 'keyboard');
       return;
     }
@@ -178,13 +196,19 @@ export const Board = ({
       setCrease({ vertical, line: Math.floor(size / 2) });
       return;
     }
-    const line = Math.min(size - 1, Math.max(1, crease.line + (vertical ? step.dx : step.dy)));
+    const line = Math.min(
+      size - 1,
+      Math.max(1, crease.line + (vertical ? step.dx : step.dy))
+    );
     setCrease({ vertical, line });
   };
 
   const cellsAt = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    return { x: (e.clientX - rect.left) / cellSize, y: (e.clientY - rect.top) / cellSize };
+    return {
+      x: (e.clientX - rect.left) / cellSize,
+      y: (e.clientY - rect.top) / cellSize,
+    };
   };
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -200,13 +224,18 @@ export const Board = ({
     const start = drag.current;
     if (!start || e.pointerId !== start.pointer) return;
     const at = cellsAt(e);
-    if (!start.moved && Math.hypot(at.x - start.x, at.y - start.y) >= DRAG_MIN_CELLS) {
+    if (
+      !start.moved &&
+      Math.hypot(at.x - start.x, at.y - start.y) >= DRAG_MIN_CELLS
+    ) {
       start.moved = true;
       setDragging(true);
     }
     if (!start.moved) return;
     const next = foldFromDrag(sheet, start, at);
-    setDragFold((prev) => (prev?.side === next?.side && prev?.line === next?.line ? prev : next));
+    setDragFold((prev) =>
+      prev?.side === next?.side && prev?.line === next?.line ? prev : next
+    );
   };
 
   const endDrag = () => {
@@ -243,20 +272,29 @@ export const Board = ({
     }
     const creaseAt = crease.line * cellSize;
     const lifted: Side = crease.vertical
-      ? px < creaseAt ? 'left' : 'right'
-      : py < creaseAt ? 'top' : 'bottom';
+      ? px < creaseAt
+        ? 'left'
+        : 'right'
+      : py < creaseAt
+        ? 'top'
+        : 'bottom';
     // The arrow sits in the middle of its side, often right on another line.
     const arrow = arrowCenter(lifted, creaseAt, width, height);
     if (Math.hypot(px - arrow.x, py - arrow.y) <= ARROW_HIT_PX) {
       startFold({ side: lifted, line: crease.line });
       return;
     }
-    const fromSelected = crease.vertical ? Math.abs(px - creaseAt) : Math.abs(py - creaseAt);
+    const fromSelected = crease.vertical
+      ? Math.abs(px - creaseAt)
+      : Math.abs(py - creaseAt);
     if (fromSelected <= PICK_RADIUS * cellSize) {
       setCrease(null);
       return;
     }
-    if (near.dist <= SWITCH_RADIUS * cellSize && !sameCrease(near.crease, crease)) {
+    if (
+      near.dist <= SWITCH_RADIUS * cellSize &&
+      !sameCrease(near.crease, crease)
+    ) {
       setCrease(near.crease);
       return;
     }
@@ -288,12 +326,16 @@ export const Board = ({
         <div
           key={i}
           className="absolute border border-black/10"
-          style={{ ...cellStyle(x, y), background: palette[underside.colors[i] ?? 0] }}
+          style={{
+            ...cellStyle(x, y),
+            background: palette[underside.colors[i] ?? 0],
+          }}
         />
       );
       return;
     }
-    const lifting = folding && isFlapIndex(folding, isVertical(folding.side) ? x : y);
+    const lifting =
+      folding && isFlapIndex(folding, isVertical(folding.side) ? x : y);
     if (!lifting) {
       stays.push(
         <div
@@ -309,10 +351,17 @@ export const Board = ({
       return;
     }
     flap.push(
-      <div key={i} className="absolute" style={{ ...cellStyle(x, y), transformStyle: 'preserve-3d' }}>
+      <div
+        key={i}
+        className="absolute"
+        style={{ ...cellStyle(x, y), transformStyle: 'preserve-3d' }}
+      >
         <div
           className="face border border-black/10"
-          style={{ background: palette[top(stack)?.up ?? 0], boxShadow: depthShadow(stack) }}
+          style={{
+            background: palette[top(stack)?.up ?? 0],
+            boxShadow: depthShadow(stack),
+          }}
         />
         <div
           className="face face-back border border-black/10"
@@ -323,10 +372,14 @@ export const Board = ({
   });
 
   const shown = folding ?? dragFold;
-  const crease0 = shown ? { vertical: isVertical(shown.side), line: shown.line } : crease;
+  const crease0 = shown
+    ? { vertical: isVertical(shown.side), line: shown.line }
+    : crease;
   const creasePx = crease0 ? crease0.line * cellSize : 0;
   const flapOrigin = folding
-    ? { left: '100% 50%', right: '0% 50%', top: '50% 100%', bottom: '50% 0%' }[folding.side]
+    ? { left: '100% 50%', right: '0% 50%', top: '50% 100%', bottom: '50% 0%' }[
+        folding.side
+      ]
     : undefined;
   const flapBox = folding
     ? {
@@ -342,14 +395,20 @@ export const Board = ({
   const both: { side: Side; box: CSSProperties }[] =
     crease0 && !folding
       ? crease0.vertical
-      ? [
-          { side: 'left', box: { left: 0, top: 0, width: creasePx, height } },
-          { side: 'right', box: { left: creasePx, top: 0, width: width - creasePx, height } },
-        ]
-      : [
-          { side: 'top', box: { left: 0, top: 0, width, height: creasePx } },
-          { side: 'bottom', box: { left: 0, top: creasePx, width, height: height - creasePx } },
-        ]
+        ? [
+            { side: 'left', box: { left: 0, top: 0, width: creasePx, height } },
+            {
+              side: 'right',
+              box: { left: creasePx, top: 0, width: width - creasePx, height },
+            },
+          ]
+        : [
+            { side: 'top', box: { left: 0, top: 0, width, height: creasePx } },
+            {
+              side: 'bottom',
+              box: { left: 0, top: creasePx, width, height: height - creasePx },
+            },
+          ]
       : [];
   const halves = dragFold ? both.filter((h) => h.side === dragFold.side) : both;
 
@@ -360,7 +419,9 @@ export const Board = ({
     animation:
       [
         enterFrom ? 'slide-in 260ms ease-out' : null,
-        celebrate ? `matched-pop 600ms ease-out ${enterFrom ? 260 : 0}ms forwards` : null,
+        celebrate
+          ? `matched-pop 600ms ease-out ${enterFrom ? 260 : 0}ms forwards`
+          : null,
       ]
         .filter(Boolean)
         .join(', ') || undefined,
@@ -385,7 +446,10 @@ export const Board = ({
   const midY = (Math.floor(sheet.h / 2) + 0.5) * cellSize;
   const coachVertical = coachFold ? isVertical(coachFold.side) : false;
   const onCoachLine =
-    coachFold !== null && crease !== null && crease.vertical === coachVertical && crease.line === coachFold.line;
+    coachFold !== null &&
+    crease !== null &&
+    crease.vertical === coachVertical &&
+    crease.line === coachFold.line;
   const coachAt =
     coachFold && !peek && !folding && !disabled
       ? onCoachLine
@@ -401,31 +465,30 @@ export const Board = ({
       : null;
 
   const hint = celebrate
-    ? ''
+    ? (idleHint ?? '')
     : peek
-    ? 'Viewing the back of the sheet'
-    : folding
-      ? 'Folding…'
-      : keys
-        ? crease
-          ? crease.vertical
-            ? 'Shift+→ or Shift+← folds a side over · Esc cancels'
-            : 'Shift+↓ or Shift+↑ folds a side over · Esc cancels'
-          : (idleHint ?? 'Arrow keys pick a line')
-      : dragFold
-        ? 'Let go to fold'
-        : dragging
-          ? 'Drag across a line to fold'
-          : crease
-        ? coach === false
-          ? 'Tap a side to fold it over the line'
-          : onCoachLine || coach === true
-            ? 'Now tap where the hand points: that side flips over'
-            : 'Tap the line the hand points at'
-        : coach === false
-          ? (idleHint ?? 'Tap a crease line, or drag the paper over')
-          : 'Tap the dashed line under the hand';
-
+      ? 'Viewing the back of the sheet'
+      : folding
+        ? 'Folding…'
+        : keys
+          ? crease
+            ? crease.vertical
+              ? 'Shift+→ or Shift+← folds a side over · Esc cancels'
+              : 'Shift+↓ or Shift+↑ folds a side over · Esc cancels'
+            : (idleHint ?? 'Arrow keys pick a line')
+          : dragFold
+            ? 'Let go to fold'
+            : dragging
+              ? 'Drag across a line to fold'
+              : crease
+                ? coach === false
+                  ? 'Tap a side to fold it over the line'
+                  : onCoachLine || coach === true
+                    ? 'Now tap where the hand points: that side flips over'
+                    : 'Tap the line the hand points at'
+                : coach === false
+                  ? (idleHint ?? 'Tap a crease line, or drag the paper over')
+                  : 'Tap the dashed line under the hand';
 
   return (
     <div className="flex flex-col items-center gap-5">
@@ -446,7 +509,11 @@ export const Board = ({
         {stays}
 
         {/* Faint crease guides; the selected or folding crease is bold. */}
-        <svg className="absolute inset-0 pointer-events-none" width={width} height={height}>
+        <svg
+          className="absolute inset-0 pointer-events-none"
+          width={width}
+          height={height}
+        >
           {!peek &&
             Array.from({ length: sheet.w - 1 }, (_, i) => (
               <line
@@ -474,28 +541,93 @@ export const Board = ({
           {hintLine &&
             !peek &&
             !folding &&
-            !(crease0 && crease0.vertical === isVertical(hintLine.side) && crease0.line === hintLine.line) &&
+            !(
+              crease0 &&
+              crease0.vertical === isVertical(hintLine.side) &&
+              crease0.line === hintLine.line
+            ) &&
             (isVertical(hintLine.side) ? (
               <g strokeLinecap="round" className="hint-pulse" data-hint-line>
-                <line x1={hintLine.line * cellSize} x2={hintLine.line * cellSize} y1={-8} y2={height + 8} stroke="rgba(0,0,0,0.45)" strokeWidth={8} />
-                <line x1={hintLine.line * cellSize} x2={hintLine.line * cellSize} y1={-8} y2={height + 8} stroke="#ffffff" strokeWidth={4} strokeDasharray="10 6" />
+                <line
+                  x1={hintLine.line * cellSize}
+                  x2={hintLine.line * cellSize}
+                  y1={-8}
+                  y2={height + 8}
+                  stroke="rgba(0,0,0,0.45)"
+                  strokeWidth={8}
+                />
+                <line
+                  x1={hintLine.line * cellSize}
+                  x2={hintLine.line * cellSize}
+                  y1={-8}
+                  y2={height + 8}
+                  stroke="#ffffff"
+                  strokeWidth={4}
+                  strokeDasharray="10 6"
+                />
               </g>
             ) : (
               <g strokeLinecap="round" className="hint-pulse" data-hint-line>
-                <line y1={hintLine.line * cellSize} y2={hintLine.line * cellSize} x1={-8} x2={width + 8} stroke="rgba(0,0,0,0.45)" strokeWidth={8} />
-                <line y1={hintLine.line * cellSize} y2={hintLine.line * cellSize} x1={-8} x2={width + 8} stroke="#ffffff" strokeWidth={4} strokeDasharray="10 6" />
+                <line
+                  y1={hintLine.line * cellSize}
+                  y2={hintLine.line * cellSize}
+                  x1={-8}
+                  x2={width + 8}
+                  stroke="rgba(0,0,0,0.45)"
+                  strokeWidth={8}
+                />
+                <line
+                  y1={hintLine.line * cellSize}
+                  y2={hintLine.line * cellSize}
+                  x1={-8}
+                  x2={width + 8}
+                  stroke="#ffffff"
+                  strokeWidth={4}
+                  strokeDasharray="10 6"
+                />
               </g>
             ))}
+          {/* The picked crease: a highlighter stroke with a pencil line in it. */}
           {crease0 &&
             (crease0.vertical ? (
               <g strokeLinecap="round">
-                <line x1={creasePx} x2={creasePx} y1={-8} y2={height + 8} stroke="rgba(0,0,0,0.55)" strokeWidth={7} />
-                <line x1={creasePx} x2={creasePx} y1={-8} y2={height + 8} stroke="#ffd166" strokeWidth={4} />
+                <line
+                  x1={creasePx}
+                  x2={creasePx}
+                  y1={-8}
+                  y2={height + 8}
+                  stroke="#ffe45c"
+                  strokeOpacity={0.85}
+                  strokeWidth={12}
+                />
+                <line
+                  x1={creasePx}
+                  x2={creasePx}
+                  y1={-8}
+                  y2={height + 8}
+                  stroke="#2b2118"
+                  strokeWidth={1.5}
+                />
               </g>
             ) : (
               <g strokeLinecap="round">
-                <line y1={creasePx} y2={creasePx} x1={-8} x2={width + 8} stroke="rgba(0,0,0,0.55)" strokeWidth={7} />
-                <line y1={creasePx} y2={creasePx} x1={-8} x2={width + 8} stroke="#ffd166" strokeWidth={4} />
+                <line
+                  y1={creasePx}
+                  y2={creasePx}
+                  x1={-8}
+                  x2={width + 8}
+                  stroke="#ffe45c"
+                  strokeOpacity={0.85}
+                  strokeWidth={12}
+                />
+                <line
+                  y1={creasePx}
+                  y2={creasePx}
+                  x1={-8}
+                  x2={width + 8}
+                  stroke="#2b2118"
+                  strokeWidth={1.5}
+                />
               </g>
             ))}
         </svg>
@@ -506,12 +638,7 @@ export const Board = ({
             className="absolute pointer-events-none flex items-center justify-center bg-white/15"
             style={box}
           >
-            <span
-              className="flex items-center justify-center rounded-full bg-black/55 text-white text-2xl w-11 h-11"
-              style={{ animation: 'pulse-arrow 1.2s ease-in-out infinite' }}
-            >
-              {ARROWS[side]}
-            </span>
+            <FoldArrow side={side} />
           </div>
         ))}
 
@@ -542,21 +669,63 @@ export const Board = ({
           </div>
         )}
       </div>
-      <p className="text-sm text-ink/85 h-5" aria-live="polite">
+      <p
+        className={`h-6 text-center whitespace-nowrap ${celebrate ? 'font-marker text-2xl leading-6 text-accent' : 'text-base leading-6 text-ink/90'}`}
+        aria-live="polite"
+      >
         {hint}
       </p>
     </div>
   );
 };
 
+/**
+ * A chalk-white curved arrow (44px, the old arrow chip's size, so taps on it
+ * still fold) showing the half swinging over the crease.
+ */
+const FoldArrow = ({ side }: { side: Side }) => (
+  <svg
+    width={44}
+    height={44}
+    viewBox="0 0 44 44"
+    aria-hidden="true"
+    style={{
+      transform: `rotate(${ARROW_TURN[side]}deg)`,
+      animation: 'pulse-arrow 1.2s ease-in-out infinite',
+    }}
+  >
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path
+        d="M10 7C33 7 39 27 24 38M34 38H24l3-9"
+        stroke="#2b2118"
+        strokeWidth={8}
+      />
+      <path
+        d="M10 7C33 7 39 27 24 38M34 38H24l3-9"
+        stroke="#fffdf6"
+        strokeWidth={4}
+      />
+    </g>
+  </svg>
+);
+
 /** A pulsing ring with a pointing hand whose fingertip sits at (x, y). */
 const CoachHand = ({ x, y }: { x: number; y: number }) => (
-  <div className="absolute pointer-events-none z-20" style={{ left: x, top: y }} aria-hidden="true" data-coach>
+  <div
+    className="absolute pointer-events-none z-20"
+    style={{ left: x, top: y }}
+    aria-hidden="true"
+    data-coach
+  >
     <span className="absolute -left-4 -top-4 w-8 h-8 rounded-full border-4 border-glow animate-ping" />
     <span className="absolute -left-2 -top-2 w-4 h-4 rounded-full bg-[#ffd166]" />
     <span
       className="absolute text-4xl leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.6)]"
-      style={{ left: -14, top: 6, animation: 'coach-tap 1.2s ease-in-out infinite' }}
+      style={{
+        left: -14,
+        top: 6,
+        animation: 'coach-tap 1.2s ease-in-out infinite',
+      }}
     >
       👆
     </span>
@@ -564,7 +733,12 @@ const CoachHand = ({ x, y }: { x: number; y: number }) => (
 );
 
 /** Center of a side's arrow: the middle of that side of the crease. */
-const arrowCenter = (side: Side, creaseAt: number, width: number, height: number) => {
+const arrowCenter = (
+  side: Side,
+  creaseAt: number,
+  width: number,
+  height: number
+) => {
   switch (side) {
     case 'left':
       return { x: creaseAt / 2, y: height / 2 };

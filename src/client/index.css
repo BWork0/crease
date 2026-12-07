@@ -1,62 +1,266 @@
 @import 'tailwindcss';
 
 /*
- * Light and dark theme. Reddit's light/dark switch reaches the post's web
- * view only as `prefers-color-scheme`, and only because the page opts in
- * (`color-scheme` here and the meta tag in the HTML). Everything on the
- * mat uses these tokens, so the theme changes live, without a reload:
- * - mat / mat-line: the cutting mat and its grid
- * - ink: text, outlines and lines on the mat (`text-ink/75` etc.)
- * - accent: highlighted text on the mat (streak, bonus, arrows)
+ * "Craft desk" theme: a cork desk with paper pieces on it (index cards,
+ * sticky notes, a pinned photo of the goal, paper-tag buttons).
+ *
+ * Light and dark. Reddit's light/dark switch reaches the post's web view
+ * only as `prefers-color-scheme`, and only because the page opts in
+ * (`color-scheme` here and the meta tag in the HTML). Text and lines that
+ * sit straight on the desk use these tokens, so the theme changes live:
+ * - desk: the cork (light) or dark walnut (dark)
+ * - ink: text, outlines and lines on the desk (`text-ink/75` etc.)
+ * - accent: highlighted text on the desk (streak, bonus)
  * - glow: rings that draw the eye (goal glow, selected chips, focus)
- * - panel: a box on the mat (tutorial text)
+ * - panel: a see-through box on the desk
  * - on-ink: text on an `ink` background (selected toggle)
- * Cards (white / dark gray) use Tailwind's `dark:` variants, the same query.
+ * Paper pieces (`.index-card`, `.notebook`, `.sticky-note`, `.polaroid`,
+ * `.paper-btn`) are paper in both themes, with fixed dark `paper-ink` text.
  */
 @theme inline {
-  --color-mat: var(--mat);
+  --color-desk: var(--desk);
   --color-ink: var(--ink);
   --color-on-ink: var(--on-ink);
   --color-accent: var(--accent);
   --color-glow: var(--glow);
   --color-panel: var(--panel);
+  --color-paper: #fffdf6;
+  --color-paper-ink: #2b2118;
+  --color-pen: #c8372b;
+  --font-hand: 'Patrick Hand', ui-rounded, system-ui, sans-serif;
+  --font-marker: 'Caveat Brush', 'Patrick Hand', cursive;
 }
 
 :root {
   color-scheme: light dark;
-  --mat: #23423a;
-  --mat-line: rgba(255, 255, 255, 0.06);
-  --ink: #ffffff;
-  --on-ink: #23423a;
-  --accent: #ffd166;
-  --glow: #ffd166;
+  /* Dark: a walnut desk with cream ink. */
+  --desk: #3a2b1f;
+  --desk-dot: rgba(255, 228, 186, 0.07);
+  --desk-dot-2: rgba(0, 0, 0, 0.3);
+  --ink: #f6ead6;
+  --on-ink: #3a2b1f;
+  --accent: #ffcf70;
+  --glow: #ffcf70;
   --panel: rgba(0, 0, 0, 0.3);
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    /* A light sage mat: cream paper still stands out, dark ink reads well. */
-    --mat: #a9c9b8;
-    --mat-line: rgba(16, 42, 35, 0.1);
-    --ink: #102a23;
-    --on-ink: #e8f1ec;
-    --accent: #8a3a00;
-    --glow: #d93900;
-    --panel: rgba(255, 255, 255, 0.5);
+    /* Light: cork. Every paper color in the palettes stands out on it. */
+    --desk: #c99d66;
+    --desk-dot: rgba(90, 55, 20, 0.28);
+    --desk-dot-2: rgba(255, 240, 210, 0.3);
+    --ink: #2b2118;
+    --on-ink: #fbf3e4;
+    --accent: #6e2a00;
+    --glow: #c8372b;
+    --panel: rgba(255, 253, 246, 0.6);
   }
 }
 
-/* Cutting mat: the cream paper always has contrast against it. */
-.mat {
-  background-color: var(--mat);
+body {
+  font-family: var(--font-hand);
+}
+
+/*
+ * Every screen fits the view without scrolling (`.screen`, see fit.tsx).
+ * `wide:` = a landscape view with room for a side column (desktop, phone
+ * turned sideways): the header and buttons go left of the board.
+ */
+@custom-variant wide (@media (orientation: landscape) and (min-width: 600px));
+
+.screen {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* The play screen: header, board, buttons. */
+.play {
+  display: grid;
+  grid-template:
+    'head' auto
+    'board' minmax(0, 1fr)
+    'ctrl' auto
+    / minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 0.75rem;
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .play {
+    grid-template:
+      '. board' minmax(0, 1fr)
+      'head board' auto
+      'ctrl board' auto
+      '. board' minmax(0, 1fr)
+      / auto minmax(0, 30rem);
+    justify-content: center;
+    column-gap: 3rem;
+    row-gap: 1.25rem;
+  }
+}
+
+/* The desk: cork (or walnut) with a fine speckle. */
+.desk {
+  background-color: var(--desk);
   background-image:
-    linear-gradient(var(--mat-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
-  background-size: 24px 24px;
+    radial-gradient(var(--desk-dot) 1px, transparent 1.6px),
+    radial-gradient(var(--desk-dot-2) 1px, transparent 1.6px);
+  background-size:
+    14px 14px,
+    22px 22px;
+  background-position:
+    0 0,
+    7px 9px;
 }
 
 .paper-shadow {
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 5px 12px rgba(50, 30, 10, 0.4);
+}
+
+/* An index card: white, blue rules, one red line under the title. */
+.index-card {
+  color: var(--color-paper-ink);
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(#e05a4a, #e05a4a),
+    repeating-linear-gradient(transparent 0 23px, #bfd4ea 23px 24px);
+  background-size:
+    100% 2px,
+    100% 100%;
+  background-position:
+    0 var(--card-line, 2.85rem),
+    0 8px;
+  background-repeat: no-repeat, repeat;
+  box-shadow: 0 6px 14px rgba(50, 30, 10, 0.35);
+}
+
+/* A notebook page: red margin, blue rules. */
+.notebook {
+  color: var(--color-paper-ink);
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(90deg, transparent 22px, #e8a79e 22px 24px, transparent 24px),
+    repeating-linear-gradient(transparent 0 27px, #c9daec 27px 28px);
+  box-shadow: 0 10px 20px rgba(50, 30, 10, 0.35);
+}
+
+.sticky-note {
+  color: var(--color-paper-ink);
+  background: #ffe680;
+  box-shadow: 0 6px 10px rgba(50, 30, 10, 0.28);
+}
+
+/* A photo print pinned to the desk; the photo itself is dark. */
+.polaroid {
+  position: relative;
+  color: var(--color-paper-ink);
+  background: #ffffff;
+  padding: 8px 8px 4px;
+  box-shadow: 0 6px 14px rgba(50, 30, 10, 0.35);
+}
+.polaroid-photo {
+  background: #3b2e22;
+  padding: 8px;
+}
+
+/* A push pin; put it inside a positioned piece of paper. */
+.pin {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: #d93d2e;
+  box-shadow:
+    inset -3px -3px 0 rgba(0, 0, 0, 0.2),
+    0 3px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* A strip of washi tape; place it with top/left and a rotate. */
+.tape {
+  position: absolute;
+  width: 76px;
+  height: 20px;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(110, 190, 170, 0.85) 0 6px,
+    rgba(150, 215, 195, 0.85) 6px 12px
+  );
+}
+
+/*
+ * Paper buttons: a scrap of colored paper, slightly tilted (`--tilt`).
+ * `.tag` adds the pointed end and the punched hole of a price tag.
+ */
+.paper-btn {
+  --tilt: 0deg;
+  font-family: var(--font-marker);
+  color: var(--color-paper-ink);
+  background-color: #f3e7cf;
+  box-shadow: 0 4px 8px rgba(50, 30, 10, 0.3);
+  transform: rotate(var(--tilt));
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+  cursor: pointer;
+}
+.paper-btn:hover:not(:disabled) {
+  transform: rotate(var(--tilt)) translateY(-2px);
+}
+.paper-btn:active:not(:disabled) {
+  transform: rotate(var(--tilt)) translateY(1px);
+  box-shadow: 0 2px 4px rgba(50, 30, 10, 0.3);
+}
+.paper-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.paper-btn:focus-visible {
+  outline: 3px solid var(--glow);
+  outline-offset: 3px;
+}
+.paper-btn[aria-pressed='true'] {
+  outline: 2px dashed var(--color-paper-ink);
+  outline-offset: -5px;
+}
+.paper-orange {
+  background-color: #f08a4b;
+}
+.paper-blue {
+  background-color: #8fd0e8;
+}
+.paper-yellow {
+  background-color: #ffe680;
+}
+.paper-white {
+  background-color: var(--color-paper);
+}
+.tag {
+  position: relative;
+  margin-left: 12px;
+  border-radius: 0 4px 4px 0;
+  background-image: radial-gradient(circle at 7px 50%, rgba(43, 33, 24, 0.55) 0 3.5px, transparent 4px);
+}
+.tag::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: 12px;
+  background-color: inherit;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+/* A paper button the player should press next (a hint or tutorial step). */
+@keyframes tag-nudge {
+  50% {
+    transform: rotate(var(--tilt)) scale(1.1);
+    filter: brightness(1.12);
+  }
 }
 
 /* Flap flips over the crease, toward the viewer. */
@@ -121,11 +325,23 @@
 @keyframes matched-pop {
   40% {
     transform: scale(1.06);
-    box-shadow: 0 0 0 6px #ffd166, 0 6px 18px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 0 0 6px #ffd166, 0 5px 12px rgba(50, 30, 10, 0.4);
   }
   100% {
     transform: scale(1);
-    box-shadow: 0 0 0 3px #ffd166, 0 6px 18px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 0 0 3px #ffd166, 0 5px 12px rgba(50, 30, 10, 0.4);
+  }
+}
+
+/* The result card's "PAR!" stamp lands with a thump. */
+@keyframes stamp-in {
+  from {
+    transform: rotate(-14deg) scale(1.8);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-14deg) scale(1);
+    opacity: 0.9;
   }
 }
 

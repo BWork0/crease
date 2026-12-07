@@ -9,6 +9,8 @@ import {
 import { TUTORIAL } from '../../shared/tutorial';
 import { buzz } from '../haptics';
 import { landingOffset } from '../landing';
+import { fitCell, useSize } from '../fit';
+import { tilt } from '../tilt';
 import { Board } from './Board';
 import { Confetti } from './Confetti';
 import { PatternView } from './PatternView';
@@ -46,12 +48,13 @@ const glowForever = { animation: 'goal-glow 1.2s ease-in-out infinite' };
  * after the last step, `onClose(false)` when skipped.
  */
 export const Tutorial = ({
-  cellSize,
   onClose,
 }: {
-  cellSize: number;
   onClose: (finished: boolean) => void;
 }) => {
+  // The board fills the space the text and buttons leave.
+  const [slotRef, slot] = useSize();
+  const cellSize = fitCell(slot, TUTORIAL.w, TUTORIAL.h);
   const [stage, setStage] = useState<Stage>('front');
   const [folds, setFolds] = useState<Fold[]>([]);
   const [peek, setPeek] = useState(false);
@@ -61,7 +64,7 @@ export const Tutorial = ({
 
   const enterFrom = useMemo(() => {
     const last = folds[folds.length - 1];
-    if (!last || !lastWasFold) return null;
+    if (!last || !lastWasFold || cellSize === null) return null;
     return landingOffset(
       replay(START, folds.slice(0, -1)),
       last,
@@ -141,128 +144,146 @@ export const Tutorial = ({
   };
 
   return (
-    <div className="mat flex flex-col items-center gap-4 min-h-screen p-4">
-      <header className="w-full max-w-sm flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-ink">How to play</h1>
-          <p className="text-sm text-ink/75">Practice sheet · not scored</p>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-ink/75">
-            Paper back
-            <span
-              className="rounded-sm"
-              style={stage === 'back' ? glowForever : undefined}
+    <div className="desk screen flex flex-col p-3">
+      <div className="play flex-1 min-h-0 w-full">
+        <div className="[grid-area:head] w-full max-w-sm flex flex-col gap-3">
+          <header className="w-full flex items-start justify-between">
+            <div>
+              <h1 className="font-marker text-3xl leading-9 text-ink">
+                How to play
+              </h1>
+              <p className="text-base leading-6 text-ink/80">
+                Practice sheet · not scored
+              </p>
+              <div className="mt-1 flex items-center gap-1.5 text-[15px] text-ink/80">
+                paper back
+                <span
+                  className="rounded-sm"
+                  style={stage === 'back' ? glowForever : undefined}
+                >
+                  <PatternView
+                    pattern={BACK}
+                    palette={TUTORIAL.palette}
+                    cellSize={3}
+                    gridLines={false}
+                  />
+                </span>
+              </div>
+            </div>
+            <div
+              className={`polaroid mt-1 rotate-3 flex flex-col items-center ${stage === 'goal' || stage === 'done' ? '' : 'invisible'}`}
             >
-              <PatternView
-                pattern={BACK}
-                palette={TUTORIAL.palette}
-                cellSize={3}
-                gridLines={false}
-              />
-            </span>
-          </div>
+              <span className="pin" aria-hidden="true" />
+              <div
+                className="polaroid-photo"
+                style={stage === 'goal' ? glowForever : undefined}
+              >
+                <PatternView
+                  pattern={TUTORIAL.target}
+                  palette={TUTORIAL.palette}
+                  cellSize={22}
+                />
+              </div>
+              <span className="font-marker text-lg leading-7">make this!</span>
+            </div>
+          </header>
+
+          <section className="sticky-note w-full min-h-[9.5rem] px-4 py-3 -rotate-1 flex flex-col gap-2">
+            <p className="text-sm text-paper-ink/70">
+              Step {stepNo} of {STEPS.length - 1}
+            </p>
+            <p className="text-lg leading-6" role="status" aria-live="polite">
+              {lost ? (
+                <>
+                  Oops, that fold went a different way. Tap <b>Undo</b> to take
+                  it back.
+                </>
+              ) : (
+                text[stage]
+              )}
+            </p>
+            <div className="mt-auto flex items-center justify-between gap-3">
+              {stage === 'front' || (stage === 'flap' && !lost) ? (
+                <button
+                  type="button"
+                  autoFocus
+                  className="paper-btn paper-orange h-11 px-6 text-[22px]"
+                  style={tilt(-1.5)}
+                  onClick={() => setStage(stage === 'front' ? 'flip' : 'goal')}
+                >
+                  Next
+                </button>
+              ) : stage === 'done' ? (
+                <button
+                  type="button"
+                  autoFocus
+                  className="paper-btn paper-orange h-11 px-6 text-[22px]"
+                  style={tilt(-1.5)}
+                  onClick={() => onClose(true)}
+                >
+                  Play today’s Crease
+                </button>
+              ) : (
+                <span />
+              )}
+              {stage !== 'done' && (
+                <button
+                  type="button"
+                  className="text-base text-paper-ink/80 underline underline-offset-2 cursor-pointer"
+                  onClick={() => onClose(false)}
+                >
+                  Skip tutorial
+                </button>
+              )}
+            </div>
+          </section>
         </div>
+
         <div
-          className={`flex flex-col items-center gap-1 ${stage === 'goal' || stage === 'done' ? '' : 'invisible'}`}
+          ref={slotRef}
+          className="[grid-area:board] relative w-full h-full min-h-0"
         >
-          <span className="text-[11px] uppercase tracking-wider text-ink/75">
-            Make this
-          </span>
-          <div
-            className="rounded-sm"
-            style={stage === 'goal' ? glowForever : undefined}
-          >
-            <PatternView
-              pattern={TUTORIAL.target}
-              palette={TUTORIAL.palette}
-              cellSize={22}
-            />
+          <div className="absolute inset-0 flex items-center justify-center">
+            {stage === 'done' && (
+              <Confetti colors={[...TUTORIAL.palette, '#ffd166']} />
+            )}
+            {cellSize !== null && (
+              <Board
+                key={folds.length}
+                sheet={sheet}
+                palette={TUTORIAL.palette}
+                cellSize={cellSize}
+                peek={peek}
+                enterFrom={enterFrom}
+                coach={
+                  folding && !lost
+                    ? (TUTORIAL.solution[folds.length] ?? false)
+                    : false
+                }
+                idleHint=""
+                disabled={!folding || lost}
+                celebrate={stage === 'done'}
+                onFold={fold}
+              />
+            )}
           </div>
         </div>
-      </header>
 
-      <section className="w-full max-w-sm min-h-[11.25rem] rounded-2xl bg-panel p-4 text-ink flex flex-col gap-3">
-        <p className="text-[11px] uppercase tracking-wider text-ink/60">
-          Step {stepNo} of {STEPS.length - 1}
-        </p>
-        <p className="leading-snug" role="status" aria-live="polite">
-          {lost ? (
-            <>
-              Oops, that fold went a different way. Tap <b>Undo</b> to take it
-              back.
-            </>
-          ) : (
-            text[stage]
-          )}
-        </p>
-        <div className="mt-auto flex items-center justify-between gap-3">
-          {stage === 'front' || (stage === 'flap' && !lost) ? (
-            <button
-              type="button"
-              autoFocus
-              className="rounded-full bg-[#d93900] px-6 py-2 font-medium text-white cursor-pointer"
-              onClick={() => setStage(stage === 'front' ? 'flip' : 'goal')}
-            >
-              Next
-            </button>
-          ) : stage === 'done' ? (
-            <button
-              type="button"
-              autoFocus
-              className="rounded-full bg-[#d93900] px-6 py-2 font-medium text-white cursor-pointer"
-              onClick={() => onClose(true)}
-            >
-              Play today’s Crease
-            </button>
-          ) : (
-            <span />
-          )}
-          {stage !== 'done' && (
-            <button
-              type="button"
-              className="text-sm text-ink/70 underline underline-offset-2 cursor-pointer"
-              onClick={() => onClose(false)}
-            >
-              Skip tutorial
-            </button>
-          )}
-        </div>
-      </section>
-
-      <div className="relative flex-1 flex items-center justify-center min-h-[280px]">
-        {stage === 'done' && (
-          <Confetti colors={[...TUTORIAL.palette, '#ffd166']} />
-        )}
-        <Board
-          key={folds.length}
-          sheet={sheet}
-          palette={TUTORIAL.palette}
-          cellSize={cellSize}
-          peek={peek}
-          enterFrom={enterFrom}
-          coach={
-            folding && !lost
-              ? (TUTORIAL.solution[folds.length] ?? false)
-              : false
-          }
-          idleHint=""
-          disabled={!folding || lost}
-          celebrate={stage === 'done'}
-          onFold={fold}
-        />
-      </div>
-
-      <div className={`flex gap-3 pb-2 ${stage === 'done' ? 'hidden' : ''}`}>
-        <TutorialButton onClick={undo} disabled={!lost} glow={lost}>
-          Undo
-        </TutorialButton>
-        <TutorialButton
-          onClick={togglePeek}
-          disabled={stage !== 'flip' && stage !== 'back' && stage !== 'goal'}
-          active={peek}
-          glow={stage === 'flip' || stage === 'back'}
+        <div
+          className={`[grid-area:ctrl] flex gap-3 pb-1 ${stage === 'done' ? 'invisible' : ''}`}
         >
-          {peek ? 'Flip back' : 'Flip over'}
-        </TutorialButton>
+          <TutorialButton onClick={undo} disabled={!lost} glow={lost}>
+            Undo
+          </TutorialButton>
+          <TutorialButton
+            onClick={togglePeek}
+            disabled={stage !== 'flip' && stage !== 'back' && stage !== 'goal'}
+            active={peek}
+            glow={stage === 'flip' || stage === 'back'}
+          >
+            {peek ? 'Flip back' : 'Flip over'}
+          </TutorialButton>
+        </div>
       </div>
     </div>
   );
@@ -285,10 +306,12 @@ const TutorialButton = ({
     type="button"
     onClick={onClick}
     disabled={disabled}
-    style={glow ? glowForever : undefined}
-    className={`rounded-full border px-5 py-2 text-ink disabled:opacity-35 cursor-pointer transition-colors ${
-      active ? 'bg-ink/20 border-ink' : 'border-ink/45 hover:bg-ink/10'
-    }`}
+    aria-pressed={active || undefined}
+    style={tilt(
+      active ? 2 : -2,
+      glow ? { animation: 'tag-nudge 1.2s ease-in-out infinite' } : {}
+    )}
+    className="paper-btn tag paper-white h-11 pl-5 pr-3 text-xl whitespace-nowrap"
   >
     {children}
   </button>
